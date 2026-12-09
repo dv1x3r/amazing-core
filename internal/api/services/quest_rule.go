@@ -30,10 +30,12 @@ func (s *Service) GetQuestRuleGrid(ctx context.Context, req w2.GetGridRequest, q
 			"(ac.gsfoid || ' - ' || ac.name) as item",
 			"qr.amount",
 		},
-		Build: func(sb *sqlbuilder.SelectBuilder) {
+		Build: func(sb *sqlbuilder.SelectBuilder, opts w2db.GetGridBuildOptions) {
 			sb.Join("asset_container as ac", "ac.id = qr.item_container_id")
 			sb.Where(sb.EQ("qr.quest_id", questID))
-			sb.OrderByAsc("qr.id")
+			if !opts.Counting {
+				sb.OrderByAsc("qr.id")
+			}
 		},
 		Scan: func(rows *sql.Rows, record *QuestRule) error {
 			return rows.Scan(

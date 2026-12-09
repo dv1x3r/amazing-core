@@ -32,12 +32,14 @@ func (s *Service) GetPlayerMazeGrid(ctx context.Context, req w2.GetGridRequest, 
 			"coalesce(ac.gsfoid || ' - ' || ac.name, '') as interior",
 			"(select count(*) from player_item as x where x.player_maze_id = pm.id) as items",
 		},
-		Build: func(sb *sqlbuilder.SelectBuilder) {
+		Build: func(sb *sqlbuilder.SelectBuilder, opts w2db.GetGridBuildOptions) {
 			sb.JoinWithOption(sqlbuilder.LeftJoin, "player_item as hpi", "hpi.id = pm.player_item_id")
 			sb.JoinWithOption(sqlbuilder.LeftJoin, "item as hit", "hit.id = hpi.item_id")
 			sb.JoinWithOption(sqlbuilder.LeftJoin, "asset_container as ac", "ac.id = pm.container_id")
 			sb.Where(sb.EQ("pm.player_id", playerID))
-			sb.OrderByAsc("pm.id")
+			if !opts.Counting {
+				sb.OrderByAsc("pm.id")
+			}
 		},
 		Scan: func(rows *sql.Rows, record *PlayerMaze) error {
 			if err := rows.Scan(

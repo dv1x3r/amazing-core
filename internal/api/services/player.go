@@ -52,8 +52,10 @@ func (s *Service) GetPlayerListGrid(ctx context.Context, req w2.GetGridRequest) 
 			"oid":      "p.gsfoid",
 			"username": "p.username",
 		},
-		Build: func(sb *sqlbuilder.SelectBuilder) {
-			sb.OrderByAsc("p.id")
+		Build: func(sb *sqlbuilder.SelectBuilder, opts w2db.GetGridBuildOptions) {
+			if !opts.Counting {
+				sb.OrderByAsc("p.id")
+			}
 		},
 		Scan: func(rows *sql.Rows, record *PlayerList) error {
 			if err := rows.Scan(

@@ -51,7 +51,7 @@ func (s *Service) GetStoreThemeGrid(ctx context.Context, req w2.GetGridRequest) 
 			"parent":    "pac.name",
 			"ordinal":   "st.ordinal",
 		},
-		Build: func(sb *sqlbuilder.SelectBuilder) {
+		Build: func(sb *sqlbuilder.SelectBuilder, _ w2db.GetGridBuildOptions) {
 			sb.Join("asset_container as ac", "ac.id = st.container_id")
 			sb.JoinWithOption(sqlbuilder.LeftJoin, "store_theme as p", "p.id = st.parent_id")
 			sb.JoinWithOption(sqlbuilder.LeftJoin, "asset_container as pac", "pac.id = p.container_id")

@@ -35,10 +35,12 @@ func (s *Service) GetPlayerOutfitGrid(ctx context.Context, req w2.GetGridRequest
 			"(pa.gsfoid || ' - ' || pa.name) as player_avatar_name",
 			"po.outfit_no",
 		},
-		Build: func(sb *sqlbuilder.SelectBuilder) {
+		Build: func(sb *sqlbuilder.SelectBuilder, opts w2db.GetGridBuildOptions) {
 			sb.Join("player_avatar as pa", "pa.id = po.player_avatar_id")
 			sb.Where(sb.EQ("pa.player_id", playerID))
-			sb.OrderByAsc("po.id")
+			if !opts.Counting {
+				sb.OrderByAsc("po.id")
+			}
 		},
 		Scan: func(rows *sql.Rows, record *PlayerOutfit) error {
 			if err := rows.Scan(

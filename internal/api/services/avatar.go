@@ -55,7 +55,7 @@ func (s *Service) GetAvatarGrid(ctx context.Context, req w2.GetGridRequest) (w2.
 			"container": "ac.gsfoid",
 			"name":      "av.name",
 		},
-		Build: func(sb *sqlbuilder.SelectBuilder) {
+		Build: func(sb *sqlbuilder.SelectBuilder, _ w2db.GetGridBuildOptions) {
 			sb.Join("asset_container as ac", "ac.id = av.container_id")
 			sb.JoinWithOption(sqlbuilder.LeftJoin, containerIconJoin, "icon.container_id = av.container_id and icon.rn = 1")
 			sb.JoinWithOption(sqlbuilder.LeftJoin, `(

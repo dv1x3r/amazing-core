@@ -256,6 +256,8 @@ function createPlayerDetailsForm() {
         },
       ],
     },
+    onLoad: function(event) { helpers.formatFormDates(event) },
+    onSubmit: function(event) { helpers.parseFormDates(event) },
   })
 }
 

@@ -66,7 +66,7 @@ func (s *Service) GetNPCGrid(ctx context.Context, req w2.GetGridRequest) (w2.Get
 			"name":      "n.name",
 			"quests":    "q.quests",
 		},
-		Build: func(sb *sqlbuilder.SelectBuilder) {
+		Build: func(sb *sqlbuilder.SelectBuilder, _ w2db.GetGridBuildOptions) {
 			sb.Join("asset_container as ac", "ac.id = n.container_id")
 			sb.Join("zone as z", "z.id = n.zone_id")
 			sb.Join("asset_container as zc", "zc.id = z.container_id")

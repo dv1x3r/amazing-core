@@ -173,8 +173,8 @@ func NewServer(logger *slog.Logger, handler *routes.Handler, store db.Store) *Se
 	v1.HandleFunc("GET /logs/watch", errorHandler(handler.GetLogsWatch))
 
 	if config.Get().Storage.Explorer {
-		v1.HandleFunc("GET /sql", errorHandler(w2explorer.SQLiteSchemaHandler(store.DB())))
-		v1.HandleFunc("POST /sql", errorHandler(w2explorer.SQLExecHandler(store.DB())))
+		v1.HandleFunc("GET /sql", w2explorer.SQLiteSchemaHandler(store.DB()))
+		v1.HandleFunc("POST /sql", w2explorer.ExecHandler(store.DB()))
 	}
 
 	protected := middleware.Protected(handler.Authenticator())

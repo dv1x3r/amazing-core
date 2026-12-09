@@ -39,10 +39,12 @@ func (s *Service) GetPlayerAvatarGrid(ctx context.Context, req w2.GetGridRequest
 			"pa.avatar_id",
 			"av.name as avatar_name",
 		},
-		Build: func(sb *sqlbuilder.SelectBuilder) {
+		Build: func(sb *sqlbuilder.SelectBuilder, opts w2db.GetGridBuildOptions) {
 			sb.Join("avatar as av", "av.id = pa.avatar_id")
 			sb.Where(sb.EQ("pa.player_id", playerID))
-			sb.OrderByAsc("pa.id")
+			if !opts.Counting {
+				sb.OrderByAsc("pa.id")
+			}
 		},
 		Scan: func(rows *sql.Rows, record *PlayerAvatar) error {
 			if err := rows.Scan(

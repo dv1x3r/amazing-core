@@ -37,12 +37,14 @@ func (s *Service) GetPlayerQuestGrid(ctx context.Context, req w2.GetGridRequest,
 			"pq.created_at",
 			"pq.completed_at",
 		},
-		Build: func(sb *sqlbuilder.SelectBuilder) {
+		Build: func(sb *sqlbuilder.SelectBuilder, opts w2db.GetGridBuildOptions) {
 			sb.Join("quest as q", "q.id = pq.quest_id")
 			sb.Join("npc as n", "n.id = q.npc_id")
 			sb.Join("quest_state as qs", "qs.id = pq.quest_state_id")
 			sb.Where(sb.EQ("pq.player_id", playerID))
-			sb.OrderByDesc("pq.id")
+			if !opts.Counting {
+				sb.OrderByDesc("pq.id")
+			}
 		},
 		Scan: func(rows *sql.Rows, record *PlayerQuest) error {
 			if err := rows.Scan(

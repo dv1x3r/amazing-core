@@ -44,10 +44,12 @@ func (s *Service) GetQuestGrid(ctx context.Context, req w2.GetGridRequest, npcID
 			"q.repeatable",
 			"(select count(*) from quest as s where s.parent_id = q.id) as steps",
 		},
-		Build: func(sb *sqlbuilder.SelectBuilder) {
+		Build: func(sb *sqlbuilder.SelectBuilder, opts w2db.GetGridBuildOptions) {
 			sb.Join("asset_container as ac", "ac.id = q.container_id")
 			sb.Where(sb.EQ("q.npc_id", npcID), sb.IsNull("q.parent_id"))
-			sb.OrderByAsc("q.ordinal")
+			if !opts.Counting {
+				sb.OrderByAsc("q.ordinal")
+			}
 		},
 		Scan: func(rows *sql.Rows, record *Quest) error {
 			return rows.Scan(

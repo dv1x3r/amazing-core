@@ -72,7 +72,7 @@ func (s *Service) GetItemGrid(ctx context.Context, req w2.GetGridRequest) (w2.Ge
 			"name":        "it.name",
 			"store_theme": "stc.name",
 		},
-		Build: func(sb *sqlbuilder.SelectBuilder) {
+		Build: func(sb *sqlbuilder.SelectBuilder, _ w2db.GetGridBuildOptions) {
 			sb.Join("asset_container as ac", "ac.id = it.container_id")
 			sb.JoinWithOption(sqlbuilder.LeftJoin, `(
 					select

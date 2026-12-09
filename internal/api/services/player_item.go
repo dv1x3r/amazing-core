@@ -55,7 +55,7 @@ func (s *Service) GetPlayerItemGrid(ctx context.Context, req w2.GetGridRequest, 
 			"coalesce(ppi.gsfoid || ' - ' || pit.name, '') as parent",
 			"pi.ordinal",
 		},
-		Build: func(sb *sqlbuilder.SelectBuilder) {
+		Build: func(sb *sqlbuilder.SelectBuilder, opts w2db.GetGridBuildOptions) {
 			sb.Join("item as it", "it.id = pi.item_id")
 			sb.JoinWithOption(sqlbuilder.LeftJoin, "player_maze as pm", "pm.id = pi.player_maze_id")
 			sb.JoinWithOption(sqlbuilder.LeftJoin, "player_item as hpi", "hpi.id = pm.player_item_id")
@@ -67,7 +67,9 @@ func (s *Service) GetPlayerItemGrid(ctx context.Context, req w2.GetGridRequest, 
 			sb.JoinWithOption(sqlbuilder.LeftJoin, "player_avatar as poa", "poa.id = po.player_avatar_id")
 			sb.JoinWithOption(sqlbuilder.LeftJoin, "avatar_slot as avs", "avs.id = pi.avatar_slot_id")
 			sb.Where(sb.EQ("pi.player_id", playerID))
-			sb.OrderByAsc("pi.id")
+			if !opts.Counting {
+				sb.OrderByAsc("pi.id")
+			}
 		},
 		Scan: func(rows *sql.Rows, record *PlayerItem) error {
 			if err := rows.Scan(

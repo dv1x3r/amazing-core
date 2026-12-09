@@ -32,10 +32,12 @@ func (s *Service) GetPlayerNPCGrid(ctx context.Context, req w2.GetGridRequest, p
 			"pn.points",
 			"pn.is_friend",
 		},
-		Build: func(sb *sqlbuilder.SelectBuilder) {
+		Build: func(sb *sqlbuilder.SelectBuilder, opts w2db.GetGridBuildOptions) {
 			sb.Join("npc as n", "n.id = pn.npc_id")
 			sb.Where(sb.EQ("pn.player_id", playerID))
-			sb.OrderByAsc("pn.id")
+			if !opts.Counting {
+				sb.OrderByAsc("pn.id")
+			}
 		},
 		Scan: func(rows *sql.Rows, record *PlayerNPC) error {
 			return rows.Scan(

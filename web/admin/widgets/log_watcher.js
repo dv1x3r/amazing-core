@@ -53,7 +53,7 @@ export function createLogWatcherGrid() {
         field: 'time',
         text: 'Time',
         size: '160px',
-        render: 'datetime-local-ms',
+        render: 'datetime-iso-ms',
       },
       {
         field: 'kind',
