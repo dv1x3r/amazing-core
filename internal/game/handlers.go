@@ -3,6 +3,7 @@ package game
 import (
 	"database/sql"
 	"errors"
+	"slices"
 	"time"
 	"unicode/utf8"
 
@@ -125,6 +126,11 @@ func (h *Handler) Login(w gsf.ResponseWriter, r *gsf.Request) error {
 		return gsf.NewError(err, appcode.INTERNAL_ERROR)
 	}
 
+	playerStats, err := h.svc.GetPlayerStats(r.Context(), playerOID)
+	if err != nil {
+		return gsf.NewError(err, appcode.INTERNAL_ERROR)
+	}
+
 	// RELOGIN sends back the player name of the response as the login name.
 	session := h.sessions.Login(r.Conn(), h.world.NewPlayer(playerOID), platform, playerInfo.PlayerName)
 
@@ -134,6 +140,7 @@ func (h *Handler) Login(w gsf.ResponseWriter, r *gsf.Request) error {
 	res.AssetDeliveryURL = config.Get().Settings.AssetDeliveryURL
 	res.Player = player
 	res.PlayerInfoTO = playerInfo
+	res.PlayerStats = playerStats
 
 	return w.Write(res)
 }
@@ -172,13 +179,22 @@ func (h *Handler) Relogin(w gsf.ResponseWriter, r *gsf.Request) error {
 	return w.Write(res)
 }
 
-// Heartbeat keeps the USER connection alive and gives the client the server time.
+// Heartbeat keeps the USER connection alive and gives the client the server time and the player statistics.
+// PlayerStatsUpdater takes the level to compare with from the first heartbeat, without it a level-up is missed.
 func (h *Handler) Heartbeat(w gsf.ResponseWriter, r *gsf.Request) error {
 	if err := r.Read(&messages.HeartbeatRequest{}); err != nil {
 		return err
 	}
+	playerStats := []types.PlayerStats{}
+	// There is no session between a reconnect and RELOGIN, the heartbeat still needs an answer.
+	if session, err := h.session(r); err == nil {
+		playerStats, err = h.svc.GetPlayerStats(r.Context(), session.player.OID)
+		if err != nil {
+			return err
+		}
+	}
 	return w.Write(&messages.HeartbeatResponse{
-		PlayerStats:       []types.PlayerStats{},
+		PlayerStats:       playerStats,
 		CurrentServerTime: gsf.UnixTime{Time: time.Now().UTC()},
 		QueueNotify:       []types.PlayerNotify{},
 	})
@@ -192,26 +208,36 @@ func (h *Handler) GetTiers(w gsf.ResponseWriter, r *gsf.Request) error {
 	return w.Write(&messages.GetTiersResponse{Tiers: []types.Tier{}})
 }
 
-// GetRequiredExperience lets the level-up reward play, RewardSequenceScriptLevelUp reads the asset map of the level.
-// Experience is not implemented, so the level is an empty container.
+// GetRequiredExperience gives the experience range of the level for the XP bars.
+// RewardSequenceScriptLevelUp reads the asset map of the level, the level rewards are not implemented.
 func (h *Handler) GetRequiredExperience(w gsf.ResponseWriter, r *gsf.Request) error {
 	req := &messages.GetRequiredExperienceRequest{}
 	if err := r.Read(req); err != nil {
 		return err
 	}
+	minXP, maxXP, err := h.svc.GetLevelExperience(r.Context(), req.Level)
+	if err != nil {
+		return err
+	}
 	res := &messages.GetRequiredExperienceResponse{}
+	res.MinExperience = minXP
+	res.MaxExperience = maxXP
 	res.PlayerExperienceLevel.Level = req.Level
 	res.PlayerExperienceLevel.AssetMap = types.AssetMap{}
 	res.PlayerExperienceLevel.AssetPackages = []types.AssetPackage{}
 	return w.Write(res)
 }
 
-// GetStatsType answers PlayerStatsUpdater with no statistic types, statistics are not implemented.
+// GetStatsType gives PlayerStatsUpdater the OIDs of the player statistics: XP, level, coins and ePoints.
 func (h *Handler) GetStatsType(w gsf.ResponseWriter, r *gsf.Request) error {
 	if err := r.Read(&messages.GetStatsTypeRequest{}); err != nil {
 		return err
 	}
-	return w.Write(&messages.GetStatsTypeResponse{})
+	statsTypes, err := h.svc.GetStatsTypes(r.Context())
+	if err != nil {
+		return err
+	}
+	return w.Write(&messages.GetStatsTypeResponse{StatsTypes: statsTypes})
 }
 
 // ── Registration ─────────────────────────────────────────────────────────────
@@ -829,18 +855,36 @@ func (h *Handler) GetCrispActions(w gsf.ResponseWriter, r *gsf.Request) error {
 
 // GetPlayerNPCs spawns the NPCs of the zone.
 // The client parses the spawn points of the zone from GetZones before it.
+// Without a zone the client looks for the NPC to teleport the player to (USTeleportToNpc).
 func (h *Handler) GetPlayerNPCs(w gsf.ResponseWriter, r *gsf.Request) error {
 	req := &messages.GetPlayerNPCsRequest{}
 	if err := r.Read(req); err != nil {
 		return err
 	}
-	npcs, err := h.svc.GetZoneNPCs(r.Context(), h.platform(r), req.ZoneOID)
+	session, err := h.session(r)
+	if err != nil {
+		return err
+	}
+	npcs, err := h.svc.GetZoneNPCs(r.Context(), session.platform, session.player.OID, req.ZoneOID)
 	if err != nil {
 		return err
 	}
 	res := &messages.GetPlayerNPCsResponse{}
 	res.NPCs = npcs
 	return w.Write(res)
+}
+
+// GetRuleCount lets the client teleport the player to an NPC, USTeleport asks for the spawn point before it.
+func (h *Handler) GetRuleCount(w gsf.ResponseWriter, r *gsf.Request) error {
+	req := &messages.GetRuleCountRequest{}
+	if err := r.Read(req); err != nil {
+		return err
+	}
+	// TODO: no expression is evaluated yet, with 0 the client takes "SpawnPoint_Default" or the first location.
+	return w.Write(&messages.GetRuleCountResponse{
+		InstanceOID: req.InstanceOID,
+		TemplateOID: req.TemplateOID,
+	})
 }
 
 // GetRuleCountList gives the rule counters: the NPC spawn points and the building stages of the player.
@@ -878,16 +922,24 @@ func (h *Handler) GetRuleCountList(w gsf.ResponseWriter, r *gsf.Request) error {
 	return w.Write(res)
 }
 
-// GetRuleInfo lets the quest dialog open, the quest rules are not sent yet.
+// GetRuleInfo lets the quest dialog open and show the rewards, the other quest rules are not sent yet.
 func (h *Handler) GetRuleInfo(w gsf.ResponseWriter, r *gsf.Request) error {
 	req := &messages.GetRuleInfoRequest{}
 	if err := r.Read(req); err != nil {
 		return err
 	}
+	awards, err := h.svc.GetQuestAwards(r.Context(), req.ObjectOID)
+	if err != nil {
+		return err
+	}
+	maps := []types.RuleProperty{}
+	if awards != nil {
+		awardSet := types.RuleProperty{ChildrenGroup: map[string][]types.RuleProperty{"Awards": awards}}
+		maps = append(maps, types.RuleProperty{ChildrenGroup: map[string][]types.RuleProperty{"AwardSets": {awardSet}}})
+	}
 	res := &messages.GetRuleInfoResponse{}
-	// TODO: quest awards (AwardSets) for the quest dialog
 	// Task.RuleInfoHandler continues only with the "Maps" group.
-	res.Property.ChildrenGroup = map[string][]types.RuleProperty{"Maps": {}}
+	res.Property.ChildrenGroup = map[string][]types.RuleProperty{"Maps": maps}
 	res.ObjectOID = req.ObjectOID
 	return w.Write(res)
 }
@@ -933,12 +985,40 @@ func (h *Handler) GetNPCRelationships(w gsf.ResponseWriter, r *gsf.Request) erro
 	return w.Write(&messages.GetNPCRelationshipsResponse{Relationships: relationships})
 }
 
-// GetNPCRelationshipLevels answers with no relationship levels, their points are unknown.
+// GetNPCRelationshipLevels gives the points of the levels, the client takes the meter of an NPC without a relationship from them.
 func (h *Handler) GetNPCRelationshipLevels(w gsf.ResponseWriter, r *gsf.Request) error {
 	if err := r.Read(&messages.GetNPCRelationshipLevelsRequest{}); err != nil {
 		return err
 	}
-	return w.Write(&messages.GetNPCRelationshipLevelsResponse{Levels: []types.NPCRelationshipLevel{}})
+	levels, err := h.svc.GetNPCRelationshipLevels(r.Context())
+	if err != nil {
+		return err
+	}
+	return w.Write(&messages.GetNPCRelationshipLevelsResponse{Levels: levels})
+}
+
+// GetNPCs shows the NPCs the player has a relationship with in the journal friends,
+// the friend list does not open without the answer (JournalFriendsServices).
+// GET_ALL_NPCS has an empty list, the client takes the locked NPCs from the answer after a level-up (NPCManager).
+func (h *Handler) GetNPCs(w gsf.ResponseWriter, r *gsf.Request) error {
+	req := &messages.GetNPCsRequest{}
+	if err := r.Read(req); err != nil {
+		return err
+	}
+	session, err := h.session(r)
+	if err != nil {
+		return err
+	}
+	npcs, err := h.svc.GetZoneNPCs(r.Context(), session.platform, session.player.OID, nil)
+	if err != nil {
+		return err
+	}
+	if len(req.NPCOIDs) > 0 {
+		npcs = slices.DeleteFunc(npcs, func(npc types.NPC) bool {
+			return !slices.Contains(req.NPCOIDs, npc.OID)
+		})
+	}
+	return w.Write(&messages.GetNPCsResponse{NPCs: npcs})
 }
 
 // GetNPCsWithQuestOffer lets the task alert show the portrait of an NPC with a quest for the player.
@@ -1395,10 +1475,18 @@ func (h *Handler) GetCurrencies(w gsf.ResponseWriter, r *gsf.Request) error {
 	return w.Write(&messages.GetCurrenciesResponse{Currencies: currencies})
 }
 
-// GetPlayerStats answers with no statistics, the player has no money and the store is free.
+// GetPlayerStats gives the player statistics, the client asks for them after a reward and for the money in a store.
 func (h *Handler) GetPlayerStats(w gsf.ResponseWriter, r *gsf.Request) error {
 	if err := r.Read(&messages.GetPlayerStatsRequest{}); err != nil {
 		return err
 	}
-	return w.Write(&messages.GetPlayerStatsResponse{PlayerStats: []types.PlayerStats{}})
+	session, err := h.session(r)
+	if err != nil {
+		return err
+	}
+	playerStats, err := h.svc.GetPlayerStats(r.Context(), session.player.OID)
+	if err != nil {
+		return err
+	}
+	return w.Write(&messages.GetPlayerStatsResponse{PlayerStats: playerStats})
 }

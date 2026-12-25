@@ -20,8 +20,8 @@ import (
 var ErrQuestNotFound = errors.New("quest not found")
 
 // GetNPCQuest returns the quest the NPC offers to the player with its steps, or nil.
-// The quests go by ordinal, each until the player completes it. Then the repeatable ones go in a loop.
-// Nothing is offered during the cooldown of the last completed quest.
+// The quests go by ordinal, each until the player completes it. Then the repeatable ones go again,
+// the one completed longest ago first. Nothing is offered during the cooldown of a completed quest.
 func (s *Service) GetNPCQuest(ctx context.Context, platform gsf.Platform, playerOID, npcOID types.OID) (*types.Quest, error) {
 	const op = "game.Service.GetNPCQuest"
 
@@ -29,34 +29,27 @@ func (s *Service) GetNPCQuest(ctx context.Context, platform gsf.Platform, player
 	var containerID int
 	var quest types.Quest
 	err := s.store.DB().QueryRowContext(ctx, `
-			with
-			closed_quest as (
-				select pq.id, pq.quest_id, pq.completed_at
-				from player_quest as pq
-				join player as pl on pl.id = pq.player_id
-				where pl.gsfoid = ? and pq.completed_at is not null
-			),
-			npc_quest as (
-				select q.id, q.container_id, q.ordinal, q.cooldown, q.repeatable,
-					q.id in (select quest_id from closed_quest) as closed
+			with npc_quest as (
+				select
+					q.id,
+					q.container_id,
+					q.ordinal,
+					q.repeatable,
+					max(pq.completed_at) as completed_at,
+					max(pq.completed_at) + q.cooldown as cooldown_until
 				from quest as q
 				join npc as n on n.id = q.npc_id
 				join asset_container as ac on ac.id = n.container_id
+				left join player_quest as pq on pq.quest_id = q.id
+					and pq.player_id = (select id from player where gsfoid = ?)
 				where ac.gsfoid = ? and q.parent_id is null
-			),
-			last_quest as (
-				select nq.ordinal, cq.completed_at + nq.cooldown as available_at
-				from closed_quest as cq
-				join npc_quest as nq on nq.id = cq.quest_id
-				order by cq.completed_at desc, cq.id desc
-				limit 1
+				group by q.id
 			)
-			select nq.id, nq.container_id, nq.ordinal
-			from npc_quest as nq
-			left join last_quest as lq on true
-			where coalesce(lq.available_at, 0) <= unixepoch()
-				and (nq.repeatable or not nq.closed)
-			order by nq.closed, nq.closed and nq.ordinal <= lq.ordinal, nq.ordinal
+			select id, container_id, ordinal
+			from npc_quest
+			where (completed_at is null or repeatable)
+				and unixepoch() >= (select coalesce(max(cooldown_until), 0) from npc_quest)
+			order by completed_at nulls first, ordinal
 			limit 1;
 		`, playerOID, npcOID).Scan(&questID, &containerID, &quest.Ordinal)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -110,6 +103,30 @@ func (s *Service) getQuestSteps(ctx context.Context, platform gsf.Platform, ques
 	return steps, nil
 }
 
+// GetQuestAwards returns the rewards of the quest as the rules the quest dialog and the reward scene show (Task.RuleInfoHandler),
+// nil when the object is not a quest.
+func (s *Service) GetQuestAwards(ctx context.Context, objectOID types.OID) ([]types.RuleProperty, error) {
+	const op = "game.Service.GetQuestAwards"
+	var xp, coins, npcPoints string
+	err := s.store.DB().QueryRowContext(ctx, `
+			select q.xp, q.coins, q.npc_points
+			from quest as q
+			join asset_container as ac on ac.id = q.container_id
+			where ac.gsfoid = ?;
+		`, objectOID).Scan(&xp, &coins, &npcPoints)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, wrap.IfErr(op, err)
+	}
+	return []types.RuleProperty{
+		{Properties: map[string]string{"GameEventableTemplates": "XP", "Count": xp}},
+		{Properties: map[string]string{"GameEventableTemplates": "Money", "Count": coins}},
+		{Properties: map[string]string{"GameEventableTemplates": "Relationship", "Count": npcPoints}},
+	}, nil
+}
+
 // CreatePlayerQuest creates the player quest and the player quests of its steps.
 // It returns the player quest OID and the step player quest OIDs by step quest OID.
 func (s *Service) CreatePlayerQuest(ctx context.Context, playerOID, questOID types.OID) (types.OID, map[string]types.OID, error) {
@@ -125,7 +142,7 @@ func (s *Service) CreatePlayerQuest(ctx context.Context, playerOID, questOID typ
 	err = tx.QueryRowContext(ctx, `
 			select pl.id, q.id
 			from player as pl
-			join quest as q
+			cross join quest as q
 			join asset_container as ac on ac.id = q.container_id
 			where pl.gsfoid = ? and ac.gsfoid = ? and q.parent_id is null;
 		`, playerOID, questOID).Scan(&playerID, &questID)
@@ -141,10 +158,10 @@ func (s *Service) CreatePlayerQuest(ctx context.Context, playerOID, questOID typ
 	_, err = tx.ExecContext(ctx, `
 			update player_quest set quest_state_id = ?
 			where player_id = ? and quest_state_id in (?, ?, ?, ?)
-				and (quest_id = ? or parent_id in (select id from player_quest where player_id = ? and quest_id = ?));
+				and quest_id in (select id from quest where id = ? or parent_id = ?);
 		`, queststate.CLOSED_ABANDONED, playerID,
 		queststate.AVAILABLE, queststate.ACCEPTED, queststate.COMPLETED, queststate.STARTED,
-		questID, playerID, questID)
+		questID, questID)
 	if err != nil {
 		return types.OID{}, nil, wrap.IfErr(op, err)
 	}
@@ -268,17 +285,21 @@ func (s *Service) AddPlayerQuestItem(ctx context.Context, playerOID, playerQuest
 		return false, wrap.IfErr(op, err)
 	}
 
-	var completed bool
+	var rules, collected int
 	err = tx.QueryRowContext(ctx, `
-			select coalesce(min(coalesce(pqr.count, 0) >= qr.amount), 0)
+			select
+				count(*),
+				count(*) filter (where pqr.count >= qr.amount)
 			from quest_rule as qr
 			left join player_quest_rule as pqr on pqr.quest_rule_id = qr.id and pqr.player_quest_id = ?
 			where qr.quest_id = ?;
-		`, playerQuestID, questID).Scan(&completed)
+		`, playerQuestID, questID).Scan(&rules, &collected)
 	if err != nil {
 		return false, wrap.IfErr(op, err)
 	}
 
+	// A quest with steps has no rules, its last step completes it.
+	completed := rules > 0 && collected == rules
 	if completed {
 		_, err = tx.ExecContext(ctx, `update player_quest set quest_state_id = ? where id = ?;`, queststate.COMPLETED, playerQuestID)
 		if err != nil {
@@ -289,7 +310,7 @@ func (s *Service) AddPlayerQuestItem(ctx context.Context, playerOID, playerQuest
 	return completed, wrap.IfErr(op, tx.Commit())
 }
 
-// ClosePlayerQuest closes the COMPLETED player quest when the client takes the reward.
+// ClosePlayerQuest closes the COMPLETED player quest when the client takes the reward, and gives the reward.
 // After the last step it also completes the parent quest and returns its OID.
 // Returns false when the quest is not completed.
 func (s *Service) ClosePlayerQuest(ctx context.Context, playerOID, playerQuestOID types.OID) (bool, *types.OID, error) {
@@ -310,6 +331,29 @@ func (s *Service) ClosePlayerQuest(ctx context.Context, playerOID, playerQuestOI
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil, nil
 	}
+	if err != nil {
+		return false, nil, wrap.IfErr(op, err)
+	}
+
+	_, err = tx.ExecContext(ctx, `
+			update player as pl
+			set xp = pl.xp + q.xp, coins = pl.coins + q.coins
+			from player_quest as pq
+			join quest as q on q.id = pq.quest_id
+			where pq.gsfoid = ? and pl.id = pq.player_id;
+		`, playerQuestOID)
+	if err != nil {
+		return false, nil, wrap.IfErr(op, err)
+	}
+
+	_, err = tx.ExecContext(ctx, `
+			insert into player_npc (player_id, npc_id, points)
+			select pq.player_id, q.npc_id, q.npc_points
+			from player_quest as pq
+			join quest as q on q.id = pq.quest_id
+			where pq.gsfoid = ? and q.npc_points != 0
+			on conflict (player_id, npc_id) do update set points = points + excluded.points;
+		`, playerQuestOID)
 	if err != nil {
 		return false, nil, wrap.IfErr(op, err)
 	}

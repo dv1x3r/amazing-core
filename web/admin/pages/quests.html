@@ -49,9 +49,21 @@
       <b>Order</b>: an NPC offers one quest at a time in the grid order, each until it is completed.
       <br>
       <b>Repeatable</b>: off for story quests, they are completed once.
-      When every quest of the NPC is completed, it offers the repeatable ones again in the same order.
+      When every quest of the NPC is completed, it offers the repeatable ones again,
+      the one completed longest ago first.
       <br>
-      <b>XP</b>, <b>Coins</b> and <b>NPC Points</b> are the rewards for completing the quest, not given yet.
+      <b>Yard NPC</b>: the NPC from <code>Teleport_To_NPC_For_Reward</code>,
+      it stands in the home yard only while the player has the quest open.
+      <br>
+      <b>XP</b>, <b>Coins</b> and <b>NPC Points</b> are the rewards for completing the quest,
+      a repeated quest gives them again.
+      <br>
+      The player level comes from the XP and the <code>experience_level</code> table: a level and the XP it starts from.
+      The client shows no level above <code>MaxXPLevel</code> of <code>GameConfig.txt</code> in the journal.
+      <br>
+      The level with an NPC comes from the player points in <b>Players</b>, <b>NPCs</b>
+      and the <code>npc_relationship_level</code> table.
+      The client has names and greetings for 7 levels.
       <br>
       <b>Cooldown</b>: seconds the NPC offers no quest after this one is completed.
     </p>

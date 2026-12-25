@@ -22,26 +22,39 @@ var ErrStoreItemNotFound = errors.New("store item not found")
 func (s *Service) GetCurrencies(ctx context.Context, platform gsf.Platform) ([]types.Currency, error) {
 	const op = "game.Service.GetCurrencies"
 
-	containerIDs, err := w2db.SelectContext(ctx, s.store.DB(), w2db.SelectOptions[int]{
-		Query: "select container_id from currency order by id;",
-		Scan: func(rows *sql.Rows, containerID *int) error {
-			return rows.Scan(containerID)
+	type row struct {
+		containerID  int
+		statsTypeOID types.OID
+	}
+	currencyRows, err := w2db.SelectContext(ctx, s.store.DB(), w2db.SelectOptions[row]{
+		Query: `
+			select c.container_id, st.gsfoid
+			from currency as c
+			join player_stats_type as st on st.id = c.stats_type_id
+			order by c.id;
+		`,
+		Scan: func(rows *sql.Rows, r *row) error {
+			return rows.Scan(&r.containerID, &r.statsTypeOID)
 		},
 	})
 	if err != nil {
 		return nil, wrap.IfErr(op, err)
 	}
-	if len(containerIDs) == 0 {
+	if len(currencyRows) == 0 {
 		return nil, wrap.IfErr(op, errors.New("the currency table is empty"))
 	}
 
-	currencies := make([]types.Currency, 0, len(containerIDs))
-	for i, containerID := range containerIDs {
-		container, err := s.GetAssetContainer(ctx, platform, containerID)
+	currencies := make([]types.Currency, 0, len(currencyRows))
+	for i, r := range currencyRows {
+		container, err := s.GetAssetContainer(ctx, platform, r.containerID)
 		if err != nil {
 			return nil, wrap.IfErr(op, err)
 		}
-		currencies = append(currencies, types.Currency{AssetContainer: container, IsDefault: gsf.NewNullable(i == 0)})
+		currencies = append(currencies, types.Currency{
+			AssetContainer: container,
+			StatsTypeOID:   r.statsTypeOID,
+			IsDefault:      gsf.NewNullable(i == 0),
+		})
 	}
 	return currencies, nil
 }
@@ -92,25 +105,30 @@ func (s *Service) GetStoreItems(ctx context.Context, platform gsf.Platform, stor
 	}
 	currency := currencies[0]
 
-	itemIDs, err := w2db.SelectContext(ctx, s.store.DB(), w2db.SelectOptions[int]{
-		Query: `
+	query := `
+			select i.id
+			from npc_store_item as si
+			join npc as n on n.id = si.npc_id
+			join asset_container as ac on ac.id = n.container_id
+			join item as i on i.id = si.item_id
+			where ac.gsfoid = ? and i.house_item_id is null
+			order by i.id;
+		`
+	containerOID := storeOID
+	if storeOID == WorldShopOID {
+		query = `
 			select i.id
 			from item as i
-			left join store_theme as st on st.id = i.store_theme_id
-			left join asset_container as ac on ac.id = st.container_id
-			where i.house_item_id is null and (
-				(? = ? and ac.gsfoid = ?)
-				or i.id in (
-					select si.item_id
-					from npc_store_item as si
-					join npc as n on n.id = si.npc_id
-					join asset_container as nc on nc.id = n.container_id
-					where nc.gsfoid = ?
-				)
-			)
+			join store_theme as st on st.id = i.store_theme_id
+			join asset_container as ac on ac.id = st.container_id
+			where ac.gsfoid = ? and i.house_item_id is null
 			order by i.id;
-		`,
-		Args: []any{storeOID, WorldShopOID, categoryOID, storeOID},
+		`
+		containerOID = categoryOID
+	}
+	itemIDs, err := w2db.SelectContext(ctx, s.store.DB(), w2db.SelectOptions[int]{
+		Query: query,
+		Args:  []any{containerOID},
 		Scan: func(rows *sql.Rows, itemID *int) error {
 			return rows.Scan(itemID)
 		},
@@ -247,14 +265,12 @@ func (s *Service) GetBuybackItem(ctx context.Context, platform gsf.Platform, pla
 	var itemID int
 	err := s.store.DB().QueryRowContext(ctx, `
 			select i.id
-			from item as i
+			from player_item as pi
+			join player as pl on pl.id = pi.player_id
+			join item as i on i.id = pi.item_id
 			join asset_container as ac on ac.id = i.container_id
-			where ac.gsfoid = ? and exists (
-				select 1
-				from player_item as pi
-				join player as pl on pl.id = pi.player_id
-				where pi.item_id = i.id and pl.gsfoid = ?
-			);
+			where ac.gsfoid = ? and pl.gsfoid = ?
+			limit 1;
 		`, itemOID, playerOID).Scan(&itemID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -303,21 +319,23 @@ func (s *Service) SellStoreItems(ctx context.Context, platform gsf.Platform, pla
 		var playerItemID, itemID int
 		var playerItemOID types.OID
 		var quantity int64
+		// The client sends only the kind of the item. The least valuable one of the player is sold:
+		// not worn, with the fewest attached items, with an empty interior, the newest.
 		err := tx.QueryRowContext(ctx, `
 				select pi.id, pi.gsfoid, pi.item_id, pi.quantity
 				from player_item as pi
 				join player as pl on pl.id = pi.player_id
 				join item as i on i.id = pi.item_id
 				join asset_container as ac on ac.id = i.container_id
+				left join player_item as attached on attached.parent_player_item_id = pi.id
+				left join player_maze as pm on pm.player_item_id = pi.id
+				left join player_item as placed on placed.player_maze_id = pm.id
 				where pl.gsfoid = ? and ac.gsfoid = ? and pi.player_maze_id is null and pi.parent_player_item_id is null
-				order by pi.player_avatar_outfit_id is not null,
-					(select count(*) from player_item as c where c.parent_player_item_id = pi.id),
-					exists (
-						select 1
-						from player_maze as pm
-						join player_item as m on m.player_maze_id = pm.id
-						where pm.player_item_id = pi.id
-					),
+				group by pi.id
+				order by
+					pi.player_avatar_outfit_id is not null,
+					count(distinct attached.id),
+					count(placed.id) > 0,
 					pi.id desc
 				limit 1;
 			`, playerOID, storeItem.ObjectOID).Scan(&playerItemID, &playerItemOID, &itemID, &quantity)
@@ -382,13 +400,8 @@ func (s *Service) GetHouseUpgrades(ctx context.Context, platform gsf.Platform, p
 			from player_item as h
 			join player as pl on pl.id = h.player_id
 			join item as u on u.house_item_id = h.item_id
-			where h.gsfoid = ? and pl.gsfoid = ?
-				and u.house_stage > (
-					select count(*)
-					from player_item as a
-					join item as ai on ai.id = a.item_id
-					where a.parent_player_item_id = h.id and ai.house_item_id = h.item_id
-				)
+			left join player_item as attached on attached.parent_player_item_id = h.id and attached.item_id = u.id
+			where h.gsfoid = ? and pl.gsfoid = ? and attached.id is null
 			order by u.house_stage;
 		`,
 		Args: []any{houseOID, playerOID},

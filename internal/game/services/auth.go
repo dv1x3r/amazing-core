@@ -198,11 +198,7 @@ func (s *Service) insertPlayerEmotes(ctx context.Context, playerOID types.OID) e
 				from item_category_map as icm
 				join item_category as ic on ic.id = icm.category_id
 				where ic.name in ('Dances', 'Feelings', 'Gestures', 'ShowOff')
-			) and not exists (
-				select 1
-				from player_item as pi
-				where pi.player_id = pl.id and pi.item_id = i.id
-			);
+			) and i.id not in (select item_id from player_item where player_id = pl.id);
 		`, playerOID)
 	return wrap.IfErr(op, err)
 }

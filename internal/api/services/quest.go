@@ -17,6 +17,7 @@ var ErrQuestExists = errors.New("quest with the same container already exists")
 type Quest struct {
 	ID         int              `json:"id"`
 	Container  w2.Dropdown      `json:"container"`
+	YardNPC    w2.Dropdown      `json:"yard_npc"`
 	Ordinal    int              `json:"ordinal"`
 	Name       w2.Field[string] `json:"name"`
 	XP         w2.Field[int]    `json:"xp"`
@@ -35,6 +36,8 @@ func (s *Service) GetQuestGrid(ctx context.Context, req w2.GetGridRequest, npcID
 			"q.id",
 			"q.container_id",
 			"(ac.gsfoid || ' - ' || ac.name) as container",
+			"q.yard_npc_id",
+			"yn.name as yard_npc_name",
 			"q.ordinal",
 			"q.name",
 			"q.xp",
@@ -46,6 +49,7 @@ func (s *Service) GetQuestGrid(ctx context.Context, req w2.GetGridRequest, npcID
 		},
 		Build: func(sb *sqlbuilder.SelectBuilder, opts w2db.GetGridBuildOptions) {
 			sb.Join("asset_container as ac", "ac.id = q.container_id")
+			sb.JoinWithOption(sqlbuilder.LeftJoin, "npc as yn", "yn.id = q.yard_npc_id")
 			sb.Where(sb.EQ("q.npc_id", npcID), sb.IsNull("q.parent_id"))
 			if !opts.Counting {
 				sb.OrderByAsc("q.ordinal")
@@ -56,6 +60,8 @@ func (s *Service) GetQuestGrid(ctx context.Context, req w2.GetGridRequest, npcID
 				&record.ID,
 				&record.Container.ID,
 				&record.Container.Text,
+				&record.YardNPC.ID,
+				&record.YardNPC.Text,
 				&record.Ordinal,
 				&record.Name,
 				&record.XP,
@@ -76,6 +82,7 @@ func (s *Service) CreateQuest(ctx context.Context, req w2.SaveFormRequest[Quest]
 		Into: "quest",
 		Values: map[string]any{
 			"container_id": req.Record.Container.ID,
+			"yard_npc_id":  req.Record.YardNPC.ID,
 			"npc_id":       npcID,
 			"ordinal":      sqlbuilder.Buildf("(select coalesce(max(ordinal) + 1, 1) from quest where npc_id = %v)", npcID),
 			"name":         req.Record.Name,
@@ -98,6 +105,7 @@ func (s *Service) UpdateQuest(ctx context.Context, req w2.SaveFormRequest[Quest]
 		Update: "quest",
 		Values: map[string]any{
 			"container_id": req.Record.Container.ID,
+			"yard_npc_id":  req.Record.YardNPC.ID,
 			"name":         req.Record.Name,
 			"xp":           req.Record.XP.NotNull(),
 			"coins":        req.Record.Coins.NotNull(),

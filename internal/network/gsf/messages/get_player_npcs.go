@@ -5,15 +5,18 @@ import (
 	"github.com/dv1x3r/amazing-core/internal/network/gsf/types"
 )
 
-// GetPlayerNPCsRequest contains the player and the zone of the NPCs.
+// GetPlayerNPCsRequest contains the player and the zone of the NPCs, nil for every zone.
 type GetPlayerNPCsRequest struct {
 	PlayerOID types.OID
-	ZoneOID   types.OID
+	ZoneOID   *types.OID
 }
 
 func (req *GetPlayerNPCsRequest) Deserialize(reader gsf.ProtocolReader) {
 	reader.ReadObject(&req.PlayerOID)
-	reader.ReadObject(&req.ZoneOID)
+	var zoneOID types.OID
+	if reader.ReadObject(&zoneOID) {
+		req.ZoneOID = &zoneOID
+	}
 }
 
 // GetPlayerNPCsResponse contains the NPCs of the zone.

@@ -231,10 +231,11 @@ func (s *Service) ReplaceOutfitItems(ctx context.Context, playerOID types.OID, o
 		_, err := tx.ExecContext(ctx, `
 				update player_item
 				set player_avatar_outfit_id = other.player_avatar_outfit_id, avatar_slot_id = other.avatar_slot_id
-				from player_item as other, player as pl
-				where pl.gsfoid = ? and player_item.player_id = pl.id and other.player_id = pl.id
-					and ((player_item.gsfoid = ? and other.gsfoid = ?) or (player_item.gsfoid = ? and other.gsfoid = ?));
-			`, playerOID, oldOID, newOIDs[i], newOIDs[i], oldOID)
+				from player_item as other
+				join player as pl on pl.id = other.player_id
+				where pl.gsfoid = ? and player_item.player_id = pl.id and player_item.id != other.id
+					and player_item.gsfoid in (?, ?) and other.gsfoid in (?, ?);
+			`, playerOID, oldOID, newOIDs[i], oldOID, newOIDs[i])
 		if err != nil {
 			return wrap.IfErr(op, err)
 		}

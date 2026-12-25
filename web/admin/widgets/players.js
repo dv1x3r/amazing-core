@@ -246,6 +246,36 @@ function createPlayerDetailsForm() {
           column: 0,
         },
       },
+      {
+        field: 'xp',
+        type: 'int',
+        html: {
+          label: 'XP',
+          attr: 'size="15"',
+          span: 6,
+          column: 0,
+        },
+      },
+      {
+        field: 'coins',
+        type: 'int',
+        html: {
+          label: 'Coins',
+          attr: 'size="15"',
+          span: 6,
+          column: 0,
+        },
+      },
+      {
+        field: 'epoints',
+        type: 'int',
+        html: {
+          label: 'ePoints',
+          attr: 'size="15"',
+          span: 6,
+          column: 0,
+        },
+      },
     ],
     toolbar: {
       items: [

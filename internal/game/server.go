@@ -126,12 +126,15 @@ func NewServer(logger *slog.Logger, svc *services.Service) *Server {
 
 	// ── NPC and Quests ───────────────────────────────────────────────────────────
 	handleUser(usermessagetype.GET_PLAYER_NPCS, handler.GetPlayerNPCs)
+	handleUser(usermessagetype.GET_RULE_COUNT, handler.GetRuleCount)
 	handleUser(usermessagetype.GET_RULE_COUNT_LIST, handler.GetRuleCountList)
 	handleUser(usermessagetype.GET_RULE_INFO, handler.GetRuleInfo)
 	handleUser(usermessagetype.GET_RULE_INFO_LIST, handler.GetRuleInfoList)
 	handleUser(usermessagetype.GET_RULE_INSTANCE_INFO, handler.GetRuleInstanceInfo)
 	handleUser(usermessagetype.GET_NPC_RELATIONSHIPS, handler.GetNPCRelationships)
 	handleUser(usermessagetype.GET_NPC_RELATIONSHIP_LEVELS, handler.GetNPCRelationshipLevels)
+	handleUser(usermessagetype.GET_NPCS, handler.GetNPCs)
+	handleUser(usermessagetype.GET_ALL_NPCS, handler.GetNPCs)
 	handleUser(usermessagetype.GET_NPCS_WITH_QUEST_OFFER, handler.GetNPCsWithQuestOffer)
 	handleUser(usermessagetype.GET_PLAYER_QUESTS, handler.GetPlayerQuests)
 	handleUser(usermessagetype.GET_PLAYER_MISSIONS, handler.GetPlayerMissions)

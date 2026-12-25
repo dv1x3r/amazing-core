@@ -35,6 +35,9 @@ type PlayerDetails struct {
 	IsChatAllowed       bool        `json:"is_chat_allowed"`
 	IsQA                bool        `json:"is_qa"`
 	MaxOutfits          int         `json:"max_outfits"`
+	XP                  int         `json:"xp"`
+	Coins               int         `json:"coins"`
+	EPoints             int         `json:"epoints"`
 	ActiveAvatar        w2.Dropdown `json:"active_avatar"`
 }
 
@@ -86,21 +89,14 @@ func (s *Service) GetPlayerDetailsForm(ctx context.Context, req w2.GetFormReques
 			"p.is_chat_allowed",
 			"p.is_qa",
 			"p.max_outfits",
+			"p.xp",
+			"p.coins",
+			"p.epoints",
 			"pa.id as active_avatar_id",
-			"pa.name as active_avatar_name",
+			"(pa.gsfoid || ' - ' || pa.name) as active_avatar_name",
 		},
 		Build: func(sb *sqlbuilder.SelectBuilder) {
-			sb.JoinWithOption(sqlbuilder.LeftJoin, `(
-					select
-						id,
-						player_id,
-						(gsfoid || ' - ' || name) as name,
-						row_number() over (partition by player_id order by id) as rn
-					from player_avatar
-					where is_active = 1
-				) as pa`,
-				"pa.player_id = p.id and pa.rn = 1",
-			)
+			sb.JoinWithOption(sqlbuilder.LeftJoin, "player_avatar as pa", "pa.player_id = p.id and pa.is_active = 1")
 		},
 		Scan: func(row *sql.Row, record *PlayerDetails) error {
 			return row.Scan(
@@ -112,6 +108,9 @@ func (s *Service) GetPlayerDetailsForm(ctx context.Context, req w2.GetFormReques
 				&record.IsChatAllowed,
 				&record.IsQA,
 				&record.MaxOutfits,
+				&record.XP,
+				&record.Coins,
+				&record.EPoints,
 				&record.ActiveAvatar.ID,
 				&record.ActiveAvatar.Text,
 			)
@@ -137,6 +136,9 @@ func (s *Service) UpdatePlayerDetails(ctx context.Context, req w2.SaveFormReques
 				"is_chat_allowed":       req.Record.IsChatAllowed,
 				"is_qa":                 req.Record.IsQA,
 				"max_outfits":           req.Record.MaxOutfits,
+				"xp":                    req.Record.XP,
+				"coins":                 req.Record.Coins,
+				"epoints":               req.Record.EPoints,
 			},
 			Where: map[string]any{
 				"id": playerID,
@@ -151,7 +153,7 @@ func (s *Service) UpdatePlayerDetails(ctx context.Context, req w2.SaveFormReques
 		}
 		_, err = tx.ExecContext(ctx, `
 			update player_avatar
-			set is_active = case when id = ? then 1 else 0 end
+			set is_active = (id = ?)
 			where player_id = ?;
 		`, playerAvatarID, playerID)
 		return err

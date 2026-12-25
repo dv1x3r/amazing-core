@@ -121,6 +121,12 @@ export function createQuestLayout() {
         render: 'dropdown-tooltip',
       },
       {
+        field: 'yard_npc',
+        text: 'Yard NPC',
+        size: '120px',
+        render: 'dropdown',
+      },
+      {
         field: 'xp',
         text: 'XP',
         size: '60px',
@@ -392,6 +398,17 @@ function openQuestPopup(event) {
         },
       },
       {
+        field: 'yard_npc',
+        type: 'list',
+        options: helpers.remoteListOptions('/api/v1/npc/dropdown'),
+        html: {
+          label: 'Yard NPC',
+          attr: 'style="width:100%;" placeholder="Type to search..."',
+          span: 6,
+          column: 0,
+        },
+      },
+      {
         field: 'xp',
         type: 'int',
         html: {
@@ -456,7 +473,7 @@ function openQuestPopup(event) {
   w2popup.open({
     title: isEditMode ? 'Edit Quest' : 'New Quest',
     body: '<div id="popup-form" style="width: 100%; height: 100%;"></div>',
-    width: 600, height: 430, showMax: false, resizable: false,
+    width: 600, height: 470, showMax: false, resizable: false,
   })
     .then(() => form.render('#popup-form'))
     .close(() => form.destroy())

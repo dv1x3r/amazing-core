@@ -16,13 +16,14 @@ func (s *Service) GetOtherPlayerDetails(ctx context.Context, platform gsf.Platfo
 		return types.OtherPlayerDetails{}, wrap.IfErr(op, err)
 	}
 
-	var avatarCount int
+	var avatarCount, level int32
 	if err := s.store.DB().QueryRowContext(ctx, `
-			select count(*)
-			from player_avatar as pa
-			join player as pl on pl.id = pa.player_id
+			select
+				(select count(*) from player_avatar as pa where pa.player_id = pl.id),
+				(select coalesce(max(el.id), 1) from experience_level as el where el.xp <= pl.xp)
+			from player as pl
 			where pl.gsfoid = ?;
-		`, playerOID).Scan(&avatarCount); err != nil {
+		`, playerOID).Scan(&avatarCount, &level); err != nil {
 		return types.OtherPlayerDetails{}, wrap.IfErr(op, err)
 	}
 
@@ -39,8 +40,8 @@ func (s *Service) GetOtherPlayerDetails(ctx context.Context, platform gsf.Platfo
 		Clothing:          clothing,
 		PlayerName:        player.ActivePlayerAvatar.Name,
 		WorldName:         player.ActivePlayerAvatar.Name,
-		PlayerAvatarCount: int32(avatarCount),
-		Level:             1,
+		PlayerAvatarCount: avatarCount,
+		Level:             level,
 		Findable:          true,
 		ExternalSites:     []types.PlayerExternalSite{},
 	}, nil

@@ -62,11 +62,6 @@ func (s *Service) getAssetContainer(ctx context.Context, containerID int, platfo
 		return ac, err
 	}
 
-	useOSXAsset := 0
-	if platform == gsf.PlatformOSX {
-		useOSXAsset = 1
-	}
-
 	assets, err := w2db.SelectContext(ctx, s.store.DB(), w2db.SelectOptions[types.Asset]{
 		Query: `
 			select
@@ -77,13 +72,13 @@ func (s *Service) getAssetContainer(ctx context.Context, containerID int, platfo
 				coalesce(ag.name, '') as group_name,
 				a.size
 			from asset_container_assetmap as ca
-			join asset as a on a.id = iif(? = 1 and ca.osx_asset_id is not null, ca.osx_asset_id, ca.win_asset_id)
+			join asset as a on a.id = iif(?, coalesce(ca.osx_asset_id, ca.win_asset_id), ca.win_asset_id)
 			left join asset_type as at on at.id = a.asset_type_id
 			left join asset_group as ag on ag.id = a.asset_group_id
 			where ca.container_id = ?
 			order by ca.position;
 		`,
-		Args: []any{useOSXAsset, containerID},
+		Args: []any{platform == gsf.PlatformOSX, containerID},
 		Scan: func(rows *sql.Rows, asset *types.Asset) error {
 			return rows.Scan(
 				&asset.OID,
