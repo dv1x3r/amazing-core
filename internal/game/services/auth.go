@@ -35,7 +35,10 @@ func (s *Service) LoginOrCreatePlayer(ctx context.Context, username, password st
 		`, username).Scan(&playerOID, &passwordHash)
 	if errors.Is(err, sql.ErrNoRows) {
 		oid, err := s.createPlayer(ctx, username, password)
-		return oid, wrap.IfErr(op, err)
+		if err != nil {
+			return types.OID{}, wrap.IfErr(op, err)
+		}
+		return oid, wrap.IfErr(op, s.insertPlayerEmotes(ctx, oid))
 	}
 	if err != nil {
 		return types.OID{}, wrap.IfErr(op, err)
@@ -49,7 +52,7 @@ func (s *Service) LoginOrCreatePlayer(ctx context.Context, username, password st
 		return types.OID{}, wrap.IfErr(op, ErrInvalidCredentials)
 	}
 
-	return playerOID, nil
+	return playerOID, wrap.IfErr(op, s.insertPlayerEmotes(ctx, playerOID))
 }
 
 func (s *Service) createPlayer(ctx context.Context, username, password string) (types.OID, error) {
@@ -82,7 +85,7 @@ func (s *Service) createPlayer(ctx context.Context, username, password string) (
 	if err = s.insertPlayerYard(ctx, tx, playerID); err != nil {
 		return types.OID{}, wrap.IfErr(op, err)
 	}
-	// A new player starts with an empty inventory, the items are bought in the store.
+	// A new player starts only with the emotes, the other items are bought in the store.
 	if err = tx.Commit(); err != nil {
 		return types.OID{}, wrap.IfErr(op, err)
 	}
@@ -176,6 +179,32 @@ func (s *Service) insertPlayerAvatarOutfits(ctx context.Context, tx *sql.Tx, pla
 		return wrap.IfErr(op, err)
 	}
 	return requireRowsAffected(op, result)
+}
+
+// insertPlayerEmotes gives the player the missing emotes, the emote window lists them from the inventory.
+func (s *Service) insertPlayerEmotes(ctx context.Context, playerOID types.OID) error {
+	const op = "game.Service.insertPlayerEmotes"
+
+	_, err := s.store.DB().ExecContext(ctx, `
+			insert into player_item (gsfoid, player_id, item_id)
+			select
+				(select coalesce(max(gsfoid), 0) from player_item) + row_number() over (order by i.id),
+				pl.id,
+				i.id
+			from item as i
+			join player as pl on pl.gsfoid = ?
+			where i.id in (
+				select icm.item_id
+				from item_category_map as icm
+				join item_category as ic on ic.id = icm.category_id
+				where ic.name in ('Dances', 'Feelings', 'Gestures', 'ShowOff')
+			) and not exists (
+				select 1
+				from player_item as pi
+				where pi.player_id = pl.id and pi.item_id = i.id
+			);
+		`, playerOID)
+	return wrap.IfErr(op, err)
 }
 
 func requireRowsAffected(op string, result sql.Result) error {

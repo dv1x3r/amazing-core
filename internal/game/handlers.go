@@ -892,6 +892,18 @@ func (h *Handler) GetRuleInfo(w gsf.ResponseWriter, r *gsf.Request) error {
 	return w.Write(res)
 }
 
+// GetRuleInfoList lets the emote window show the emotes, an object without rules is unlocked.
+func (h *Handler) GetRuleInfoList(w gsf.ResponseWriter, r *gsf.Request) error {
+	if err := r.Read(&messages.GetRuleInfoListRequest{}); err != nil {
+		return err
+	}
+	// TODO: emote unlock levels, the client expects the "Unlocked" property
+	return w.Write(&messages.GetRuleInfoListResponse{
+		Properties: []types.RuleProperty{},
+		ObjectOIDs: []types.OID{},
+	})
+}
+
 // GetRuleInstanceInfo lets the player accept a quest, the quest rules are not sent yet.
 func (h *Handler) GetRuleInstanceInfo(w gsf.ResponseWriter, r *gsf.Request) error {
 	req := &messages.GetRuleInstanceInfoRequest{}
