@@ -8,16 +8,26 @@ This project provides a modular, configurable framework with a web-based admin d
 
 > ⚠️ **Still in development** - not yet in a playable state.
 >
-> - No multiplayer, NPCs, or quests yet;
-> - Only the intro level and the _empty_ Spring Bay map are accessible;
+> - Multiplayer, NPCs and quests are only partly implemented;
+> - Only the intro level and the Spring Bay map are accessible;
 > - Do not use your real username or password;
 > - Use any dummy username and password to log in;
 
 But you can check out the work-in-progress prototype and join our community!
 
-<div id="community-links" style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:16px;">
+<div
+  id="community-links"
+  style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:16px;"
+>
   <div style="border-radius:16px; overflow:hidden; margin:0 auto;">
-    <iframe src="https://discord.com/widget?id=822788246973972510&theme=dark" width="350" height="340" allowtransparency="true" frameborder="0" sandbox="allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts"></iframe>
+    <iframe
+      src="https://discord.com/widget?id=822788246973972510&theme=dark"
+      width="350"
+      height="340"
+      allowtransparency="true"
+      frameborder="0"
+      sandbox="allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts"
+    ></iframe>
   </div>
   <div style="border-radius:16px; overflow:hidden; background:#1e1f22; box-sizing:border-box; width:350px; display:flex; flex-direction:column; margin:0 auto;">
     <div style="background:#08872b; color:#ffffff; display:flex; justify-content:space-between; align-items:center; padding:15px 20px;">
@@ -26,7 +36,11 @@ But you can check out the work-in-progress prototype and join our community!
         <span style="font-size:18px; font-weight:600;">GitHub</span>
       </div>
       <a href="https://github.com/dv1x3r/amazing-core/">
-        <img alt="GitHub Repo stars" src="https://img.shields.io/github/stars/dv1x3r/amazing-core" style="display:block;"/>
+        <img
+          alt="GitHub Repo stars"
+          src="https://img.shields.io/github/stars/dv1x3r/amazing-core"
+          style="display:block;"
+        />
       </a>
     </div>
     <div style="display:flex; flex-direction:column; gap:15px; padding:20px;">
@@ -35,30 +49,48 @@ But you can check out the work-in-progress prototype and join our community!
           <span>Latest server binaries</span>
           <span style="background:#0a241b; border:1px solid #08872b; color:#0fbf3e; font-size:11px; font-weight:700; font-family:monospace; padding:2px 7px; border-radius:20px;">{{#include vars/version.md}}</span>
         </div>
-        <a href="https://github.com/dv1x3r/amazing-core/releases/download/{{#include vars/version.md}}/amazing-core_Windows_x86_64.zip" style="display:flex; align-items:center; gap:8px; padding:8px 12px; color:#58a6ff; text-decoration:none; border-bottom:1px solid #30363d;">
+        <a
+          href="https://github.com/dv1x3r/amazing-core/releases/download/{{#include vars/version.md}}/amazing-core_Windows_x86_64.zip"
+          style="display:flex; align-items:center; gap:8px; padding:8px 12px; color:#58a6ff; text-decoration:none; border-bottom:1px solid #30363d;"
+        >
           <i class="fa-brands fa-microsoft" style="color:#e6edf3;"></i>
           <span style="flex:1;">Windows x86_64</span>
           <span style="font-family:monospace; font-size:10px; color:#ffffff; background:#303133; padding:2px 6px; border-radius:4px;">.zip</span>
         </a>
-        <a href="https://github.com/dv1x3r/amazing-core/releases/download/{{#include vars/version.md}}/amazing-core_Linux_x86_64.tar.gz" style="display:flex; align-items:center; gap:8px; padding:8px 12px; color:#58a6ff; text-decoration:none; border-bottom:1px solid #30363d;">
+        <a
+          href="https://github.com/dv1x3r/amazing-core/releases/download/{{#include vars/version.md}}/amazing-core_Linux_x86_64.tar.gz"
+          style="display:flex; align-items:center; gap:8px; padding:8px 12px; color:#58a6ff; text-decoration:none; border-bottom:1px solid #30363d;"
+        >
           <i class="fa-brands fa-linux" style="color:#e6edf3;"></i>
           <span style="flex:1;">Linux x86_64</span>
           <span style="font-family:monospace; font-size:10px; color:#ffffff; background:#303133; padding:2px 6px; border-radius:4px;">.tar.gz</span>
         </a>
-        <a href="https://github.com/dv1x3r/amazing-core/releases/download/{{#include vars/version.md}}/amazing-core_Darwin_x86_64.tar.gz" style="display:flex; align-items:center; gap:8px; padding:8px 12px; color:#58a6ff; text-decoration:none; border-bottom:1px solid #30363d;">
+        <a
+          href="https://github.com/dv1x3r/amazing-core/releases/download/{{#include vars/version.md}}/amazing-core_Darwin_x86_64.tar.gz"
+          style="display:flex; align-items:center; gap:8px; padding:8px 12px; color:#58a6ff; text-decoration:none; border-bottom:1px solid #30363d;"
+        >
           <i class="fa-brands fa-apple" style="color:#e6edf3;"></i>
           <span style="flex:1;">macOS x86_64</span>
           <span style="font-family:monospace; font-size:10px; color:#ffffff; background:#303133; padding:2px 6px; border-radius:4px;">.tar.gz</span>
         </a>
-        <a href="https://github.com/dv1x3r/amazing-core/releases/download/{{#include vars/version.md}}/amazing-core_Darwin_arm64.tar.gz" style="display:flex; align-items:center; gap:8px; padding:8px 12px; color:#58a6ff; text-decoration:none">
+        <a
+          href="https://github.com/dv1x3r/amazing-core/releases/download/{{#include vars/version.md}}/amazing-core_Darwin_arm64.tar.gz"
+          style="display:flex; align-items:center; gap:8px; padding:8px 12px; color:#58a6ff; text-decoration:none"
+        >
           <i class="fa-brands fa-apple" style="color:#e6edf3;"></i>
           <span style="flex:1;">macOS arm64</span>
           <span style="font-family:monospace; font-size:10px; color:#ffffff; background:#303133; padding:2px 6px; border-radius:4px;">.tar.gz</span>
         </a>
       </div>
       <div style="display:flex; gap:8px;">
-        <a href="https://github.com/dv1x3r/amazing-core" style="flex:1; text-align:center; background:#08872b; color:#ffffff; text-decoration:none; padding:10px; border-radius:8px; font-size:14px;">View on GitHub</a>
-        <a href="https://github.com/dv1x3r/amazing-core/releases" style="flex:1; text-align:center; background:#303133; border:1px solid #30363d; color:#ffffff; text-decoration:none; padding:10px; border-radius:8px; font-size:14px;">All Releases</a>
+        <a
+          href="https://github.com/dv1x3r/amazing-core"
+          style="flex:1; text-align:center; background:#08872b; color:#ffffff; text-decoration:none; padding:10px; border-radius:8px; font-size:14px;"
+        >View on GitHub</a>
+        <a
+          href="https://github.com/dv1x3r/amazing-core/releases"
+          style="flex:1; text-align:center; background:#303133; border:1px solid #30363d; color:#ffffff; text-decoration:none; padding:10px; border-radius:8px; font-size:14px;"
+        >All Releases</a>
       </div>
     </div>
   </div>
@@ -110,9 +142,13 @@ ServerIP = 'localhost'
 2. **Extract** the archive to a folder of your choice;
 3. **Run** the server binary;
 
-Once started, it will download the `blob.db` file (~2 GB).\*
+Once started, it will download the `blob.db` file (~2.8 GB).\*
 
 When the download is finished, you can start the game.
+
+> For now, since the project is not in a stable release yet, we might skip creating proper migrations.
+> When updating to the new version, delete `core.db` in the `data_db` folder first, the server will recreate it.
+> Local changes such as players and dashboard edits are lost.
 
 - The API server will be available at [http://localhost:3000](http://localhost:3000)
 - Use `admin / admin` to log in to the dashboard

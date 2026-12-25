@@ -1,7 +1,6 @@
 package gsf
 
 import (
-	"fmt"
 	"io"
 )
 
@@ -21,8 +20,9 @@ type ProtocolCodec interface {
 }
 
 type ProtocolReader interface {
-	// Remaining returns the number of unread bits.
-	Remaining() int
+	// ReadListLength reads the length of a slice or a map, a negative one is null.
+	// It panics when the lists of the message have too many elements in total.
+	ReadListLength() int
 	// ReadObject reads value and returns false when the object is null.
 	ReadObject(value Deserializable) bool
 	GetByte() byte
@@ -71,11 +71,10 @@ func WriteNullable[T any](writer ProtocolWriter, value Null[T], writeFn func(val
 }
 
 func ReadSlice[T any](reader ProtocolReader, readFn func() T) []T {
-	length := reader.ReadInt32()
+	length := reader.ReadListLength()
 	if length < 0 {
 		return nil
 	}
-	checkLength(reader, length)
 
 	slice := make([]T, length)
 	for i := range slice {
@@ -98,11 +97,10 @@ func WriteSlice[T any](writer ProtocolWriter, slice []T, writeFn func(value T)) 
 }
 
 func ReadMap[T any](reader ProtocolReader, readFn func() T) map[string]T {
-	length := reader.ReadInt32()
+	length := reader.ReadListLength()
 	if length < 0 {
 		return nil
 	}
-	checkLength(reader, length)
 
 	dict := map[string]T{}
 	for range length {
@@ -123,14 +121,5 @@ func WriteMap[T any](writer ProtocolWriter, dict map[string]T, writeFn func(valu
 	for k, v := range dict {
 		writer.WriteString(k)
 		writeFn(v)
-	}
-}
-
-// checkLength panics on a slice or map length the message cannot hold.
-// It is checked before the allocation. In a worst case scenario, a malformed length would allocate gigabytes.
-func checkLength(reader ProtocolReader, length int32) {
-	remaining := reader.Remaining()
-	if int(length) > remaining {
-		panic(fmt.Sprintf("length %d is out of range: %d bits remaining", length, remaining))
 	}
 }

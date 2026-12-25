@@ -12,6 +12,10 @@ import (
 
 var epochUnix = time.Date(1, 3, 1, 0, 0, 0, 0, time.UTC).Unix()
 
+// maxListElements limits the elements of all lists in one message,
+// without it a small message with a false length allocates gigabytes.
+const maxListElements = 10_000
+
 type BitCodec struct {
 }
 
@@ -88,15 +92,21 @@ func (BitCodec) WriteLength(writer io.ByteWriter, length int) error {
 }
 
 type BitReader struct {
-	stream *BitStream
+	stream       *BitStream
+	listElements int // the elements of all lists read so far
 }
 
 func NewBitReader(data []byte) *BitReader {
 	return &BitReader{stream: NewBitStreamWithData(data)}
 }
 
-func (br *BitReader) Remaining() int {
-	return br.stream.lim - br.stream.pos
+func (br *BitReader) ReadListLength() int {
+	length := int(br.ReadInt32())
+	if length > maxListElements-br.listElements {
+		panic(fmt.Sprintf("message has more than %d list elements", maxListElements))
+	}
+	br.listElements += max(length, 0)
+	return length
 }
 
 func (br *BitReader) ReadObject(value gsf.Deserializable) bool {

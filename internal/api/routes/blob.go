@@ -73,6 +73,10 @@ func (h *Handler) PostBlobImport(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return wrap.WithHTTPStatus(err, http.StatusBadRequest)
 	}
+	// A big cache takes longer than the server WriteTimeout.
+	if err := http.NewResponseController(w).SetWriteDeadline(time.Time{}); err != nil {
+		return err
+	}
 	result, err := h.svc.ImportFromFolder(r.Context(), req.Record)
 	if err != nil {
 		return err
@@ -89,6 +93,10 @@ func (h *Handler) PostBlobExtract(w http.ResponseWriter, r *http.Request) error 
 	req, err := w2.ParseSaveFormRequest[services.ExtractOptions](r.Body)
 	if err != nil {
 		return wrap.WithHTTPStatus(err, http.StatusBadRequest)
+	}
+	// A big cache takes longer than the server WriteTimeout.
+	if err := http.NewResponseController(w).SetWriteDeadline(time.Time{}); err != nil {
+		return err
 	}
 	result, err := h.svc.ExtractFiles(r.Context(), req.Record)
 	if err != nil {

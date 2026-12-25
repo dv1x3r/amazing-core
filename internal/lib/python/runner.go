@@ -26,15 +26,6 @@ type Package struct {
 	ImportCheck string
 }
 
-type RunOptions struct {
-	StreamOutput bool
-}
-
-type CommandResult struct {
-	Stdout []byte
-	Stderr []byte
-}
-
 func NewRunner(logger *slog.Logger, venvDir string) *Runner {
 	return &Runner{
 		logger:  logger,
@@ -58,79 +49,39 @@ func (r *Runner) ensureVenv(ctx context.Context) error {
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	if r.logger != nil {
-		r.logger.Info("creating python venv", "path", r.venvDir)
-	}
-	_, err := run(ctx, nil, pythonLauncher(), "-m", "venv", r.venvDir)
-	return err
+	r.logger.Info("creating python venv", "path", r.venvDir)
+	return run(ctx, nil, false, pythonLauncher(), "-m", "venv", r.venvDir)
 }
 
 func (r *Runner) ensurePackages(ctx context.Context, packages []Package) error {
-	if len(packages) == 0 {
-		return nil
-	}
-
-	missing := make([]Package, 0, len(packages))
+	var missing []string
 	for _, pkg := range packages {
-		if pkg.Spec == "" {
-			continue
-		}
-		if pkg.ImportCheck == "" {
-			missing = append(missing, pkg)
-			continue
-		}
-		if _, err := run(ctx, nil, r.pythonPath(), "-c", pkg.ImportCheck); err != nil {
-			missing = append(missing, pkg)
+		if err := run(ctx, nil, false, r.pythonPath(), "-c", pkg.ImportCheck); err != nil {
+			missing = append(missing, pkg.Spec)
 		}
 	}
 	if len(missing) == 0 {
 		return nil
 	}
 
-	if r.logger != nil {
-		r.logger.Info("installing python packages", "packages", strings.Join(packageSpecs(missing), ", "))
-	}
-	args := append([]string{"-m", "pip", "install"}, packageSpecs(missing)...)
-	if _, err := run(ctx, nil, r.pythonPath(), args...); err != nil {
+	r.logger.Info("installing python packages", "packages", strings.Join(missing, ", "))
+	args := append([]string{"-m", "pip", "install"}, missing...)
+	if err := run(ctx, nil, false, r.pythonPath(), args...); err != nil {
 		return err
 	}
 
 	for _, pkg := range packages {
-		if pkg.ImportCheck == "" {
-			continue
-		}
-		if _, err := run(ctx, nil, r.pythonPath(), "-c", pkg.ImportCheck); err != nil {
+		if err := run(ctx, nil, false, r.pythonPath(), "-c", pkg.ImportCheck); err != nil {
 			return fmt.Errorf("verify python package %q: %w", pkg.Spec, err)
 		}
 	}
 	return nil
 }
 
-func packageSpecs(packages []Package) []string {
-	specs := make([]string, 0, len(packages))
-	for _, pkg := range packages {
-		if pkg.Spec != "" {
-			specs = append(specs, pkg.Spec)
-		}
-	}
-	return specs
-}
-
-func (r *Runner) Run(ctx context.Context, args ...string) (*CommandResult, error) {
-	return run(ctx, nil, r.pythonPath(), args...)
-}
-
-func (r *Runner) RunWithOptions(ctx context.Context, options RunOptions, args ...string) (*CommandResult, error) {
-	return runWithOptions(ctx, nil, options, r.pythonPath(), args...)
-}
-
-func (r *Runner) RunScript(ctx context.Context, script []byte, args ...string) (*CommandResult, error) {
-	return r.RunScriptWithOptions(ctx, script, RunOptions{}, args...)
-}
-
-func (r *Runner) RunScriptWithOptions(ctx context.Context, script []byte, options RunOptions, args ...string) (*CommandResult, error) {
+// RunScript runs the script in the venv, streamOutput copies its output to the console.
+func (r *Runner) RunScript(ctx context.Context, script []byte, streamOutput bool, args ...string) error {
 	args = append([]string{"-"}, args...)
-	return runWithOptions(ctx, bytes.NewReader(script), options, r.pythonPath(), args...)
+	return run(ctx, bytes.NewReader(script), streamOutput, r.pythonPath(), args...)
 }
 
 func (r *Runner) pythonPath() string {
@@ -147,26 +98,17 @@ func pythonLauncher() string {
 	return "python3"
 }
 
-func run(ctx context.Context, stdin io.Reader, name string, args ...string) (*CommandResult, error) {
-	return runWithOptions(ctx, stdin, RunOptions{}, name, args...)
-}
-
-func runWithOptions(ctx context.Context, stdin io.Reader, options RunOptions, name string, args ...string) (*CommandResult, error) {
+func run(ctx context.Context, stdin io.Reader, streamOutput bool, name string, args ...string) error {
 	cmd := exec.CommandContext(ctx, name, args...)
-	var stdout bytes.Buffer
 	var stderr bytes.Buffer
 	cmd.Stdin = stdin
-	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
-	if options.StreamOutput {
-		cmd.Stdout = io.MultiWriter(&stdout, os.Stdout)
+	if streamOutput {
+		cmd.Stdout = os.Stdout
 		cmd.Stderr = io.MultiWriter(&stderr, os.Stderr)
 	}
 	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("%s %s: %w: %s", name, strings.Join(args, " "), err, strings.TrimSpace(stderr.String()))
+		return fmt.Errorf("%s %s: %w: %s", name, strings.Join(args, " "), err, strings.TrimSpace(stderr.String()))
 	}
-	return &CommandResult{
-		Stdout: stdout.Bytes(),
-		Stderr: stderr.Bytes(),
-	}, nil
+	return nil
 }

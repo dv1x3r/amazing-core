@@ -11,8 +11,8 @@ We also have a [website](https://amazingcore.org) with guides, docs and cache ar
 
 Amazing Core is still in development and **not yet in a playable state** - _many_ message handlers currently return placeholder responses.
 
-- **No multiplayer, NPCs, or quests yet**;
-- **Only the intro level and the _empty_ Spring Bay map are accessible**;
+- **Multiplayer, NPCs and quests are only partly implemented**;
+- **Only the intro level and the Spring Bay map are accessible**;
 - **Do not use your real username or password**;
 - **Use any dummy username and password to log in**;
 
@@ -55,9 +55,13 @@ Use this section if you want to download and run the prebuilt server - no setup 
 2. **Extract** the archive to a folder of your choice;
 3. **Run** the server binary;
 
-Once started, it will download the `blob.db` file (~2 GB).
+Once started, it will download the `blob.db` file (~2.8 GB).
 
 When the download is finished, you can start the game.
+
+> For now, since the project is not in a stable release yet, we might skip creating proper migrations.
+> When updating to the new version, delete `core.db` in the `data_db` folder first, the server will recreate it.
+> Local changes such as players and dashboard edits are lost.
 
 - The API server will be available at [http://localhost:3000](http://localhost:3000)
 - Use `admin / admin` to log in to the dashboard

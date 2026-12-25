@@ -5,7 +5,9 @@ import "github.com/dv1x3r/amazing-core/internal/network/gsf"
 // CheckUsernameRequest contains the username to check at registration.
 type CheckUsernameRequest struct {
 	Username string
-	Password string
+
+	// Player password, hidden from the JSON logs.
+	Password string `json:"-"`
 }
 
 func (req *CheckUsernameRequest) Deserialize(reader gsf.ProtocolReader) {

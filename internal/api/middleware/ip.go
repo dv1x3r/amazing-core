@@ -37,13 +37,11 @@ func extractIPDirect(r *http.Request) string {
 }
 
 func extractIPFromXFFHeader(r *http.Request) string {
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		if ips := strings.Split(xff, ","); len(ips) > 0 {
-			ip := strings.TrimSpace(ips[0])
-			if net.ParseIP(ip) != nil {
-				return ip
-			}
-		}
+	// The proxy appends the address it sees, everything before it can be sent by the client.
+	xff := strings.Join(r.Header.Values("X-Forwarded-For"), ",")
+	ip := strings.TrimSpace(xff[strings.LastIndex(xff, ",")+1:])
+	if net.ParseIP(ip) != nil {
+		return ip
 	}
 	return ""
 }

@@ -1,6 +1,6 @@
 # Data and databases
 
-The `data/` directory contains `.sql` database migrations and a `cache.json` file with currently known asset files metadata.
+The `data/` directory contains `.sql` database migrations.
 
 ## SQLite Databases
 
@@ -11,13 +11,14 @@ The `data/sql/` directory is embedded into the server binary at compile time, an
 
 **Schema:** `data/sql/core_db/`
 
-The main SQLite database. Contains the classified list of available assets and random names used in the sign-up scene.
+The main SQLite database. Contains the assets, containers, items, zones, NPCs, quests, and players.
 
 Managed by `goose` using migrations in `data/sql/core_db/updates/`. Shortcuts for creating, applying, and resetting migrations are available in the `Makefile`.
 
 An initial squashed migration (`data/sql/core_db/base.sql`) includes both schema and seed data.
 
 Use `data/sql/core_db/squash.sh` to squash update migrations into `base.sql`.
+It is applied only to a new database, so an existing `core.db` has to be deleted after a squash.
 
 Files under `data/sql/queries/` are named example SQL queries available to the admin dashboard`s SQL Explorer.
 
@@ -30,21 +31,10 @@ A separate SQLite database storing the **raw binary content** of game asset file
 Downloaded on startup if `blob.download = true` and the database is missing.
 
 When a client requests `/cdn/{cdnid}`, the server fetches the `blob` column for that `cdnid`.
+It loads the whole file (up to 116 MB) into memory for every request.
 
-The database can be populated using the [**blob-tool**](https://github.com/dv1x3r/amazing-core/tree/master/tools/blob-tool) or the **admin dashboard**.
+For a public server, serve the files with a static web server such as nginx instead:
+use **Extract files** on the **Asset Files** page, publish the folder,
+and set its URL as `settings.assetDeliveryURL` in `config.json` (with a trailing slash).
 
-## Cache Metadata
-
-### cache.json
-
-A summary of known cache files, including name (CDN ID), size, type, hash, GSF OID and basic bundle info (version, object counts, scene roots).
-
-Generated with the cache tool Python script:
-
-```sh
-python tools/cache.py /path/to/cache/folder \
-  --summary-file data/cache.json
-```
-
-> This file is already included in the `core.db` base migration.
-> For future updates (if new unique cache assets are discovered), add a new migration under `updates/` with the additional data.
+The database can be populated on the **Asset Files** page of the admin dashboard.

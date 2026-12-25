@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
-	"os/exec"
 	"sync/atomic"
 
 	"github.com/pressly/goose/v3"
@@ -95,10 +94,6 @@ func (s *SQLiteStore) Close() error {
 	return err
 }
 
-func (s *SQLiteStore) DumpTable(ctx context.Context, tableName string) ([]byte, error) {
-	return exec.CommandContext(ctx, "sqlite3", s.filePath, ".dump "+tableName).Output()
-}
-
 func (s *SQLiteStore) MigrateUp(fsys fs.FS, dir string) error {
 	goose.SetLogger(Logger{s.logger})
 	goose.SetBaseFS(fsys)
@@ -138,54 +133,5 @@ func (s *SQLiteStore) MigrateFile(fsys fs.FS, fileName string) error {
 
 	s.logger.Info(fmt.Sprintf("applying the %s migration", fileName))
 	_, err = conn.ExecContext(ctx, string(data))
-	return err
-}
-
-func (s *SQLiteStore) RecreateTableFromFile(fsys fs.FS, fileName string, tableName string, overwrite bool) error {
-	data, err := fs.ReadFile(fsys, fileName)
-	if err != nil {
-		return err
-	}
-	return s.RecreateTableFromQuery(string(data), tableName, overwrite)
-}
-
-func (s *SQLiteStore) RecreateTableFromQuery(query string, tableName string, overwrite bool) error {
-	ctx := context.Background()
-
-	conn, err := s.sqlDB.Conn(ctx)
-	if err != nil {
-		return err
-	}
-	defer conn.Close()
-
-	if !overwrite {
-		var isInitialized bool
-		row := conn.QueryRowContext(ctx, "select exists (select 1 from sqlite_master where type='table' and name = ?);", tableName)
-		if err := row.Scan(&isInitialized); err != nil {
-			return err
-		}
-		if isInitialized {
-			var count int
-			row := conn.QueryRowContext(ctx, fmt.Sprintf("select count(*) from %q;", tableName))
-			if err := row.Scan(&count); err != nil {
-				return err
-			}
-			if count > 0 {
-				s.logger.Info(fmt.Sprintf("skipping the %s table migration: already initialized", tableName))
-				return nil
-			}
-		}
-	}
-
-	conn.ExecContext(ctx, "PRAGMA foreign_keys = OFF;")
-	defer conn.ExecContext(ctx, "PRAGMA foreign_keys = ON;")
-
-	s.logger.Warn(fmt.Sprintf("preparing the %s table migration: dropping the table", tableName))
-	if _, err := conn.ExecContext(ctx, fmt.Sprintf("drop table if exists %q;", tableName)); err != nil {
-		return err
-	}
-
-	s.logger.Info(fmt.Sprintf("applying the %s table migration", tableName))
-	_, err = conn.ExecContext(ctx, query)
 	return err
 }

@@ -7,8 +7,11 @@ import (
 
 // RegisterPlayerRequest contains the account data of the new player.
 type RegisterPlayerRequest struct {
-	Token               string
-	Password            string
+	Token string
+
+	// Player password, hidden from the JSON logs.
+	Password string `json:"-"`
+
 	ParentEmailAddress  string
 	BirthDate           gsf.UnixTime
 	Gender              string

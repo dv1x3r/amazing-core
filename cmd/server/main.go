@@ -82,82 +82,69 @@ func main() {
 		w2db.SetLogger(logger.Get())
 	}
 
-	// ── Config check ────────────────────────────────────────────────────────────
-	if cfg.Servers.API == "" || cfg.Servers.Game == "" {
-		logger.Get().Error("missing server configuration", "api", cfg.Servers.API, "game", cfg.Servers.Game)
+	if err := run(cfg); err != nil {
+		logger.Get().Error("unable to run the server", "err", err)
 		fmt.Scanln()
 		os.Exit(1)
 	}
+}
+
+func run(cfg config.Config) error {
+	// ── Config check ────────────────────────────────────────────────────────────
+	if cfg.Servers.API == "" || cfg.Servers.Game == "" {
+		return fmt.Errorf("missing server configuration: api %q, game %q", cfg.Servers.API, cfg.Servers.Game)
+	}
 
 	if cfg.Storage.Databases.Core == "" || cfg.Storage.Databases.Blob == "" {
-		logger.Get().Error("missing database configuration", "core", cfg.Storage.Databases.Core, "blob", cfg.Storage.Databases.Blob)
-		fmt.Scanln()
-		os.Exit(1)
+		return fmt.Errorf("missing database configuration: core %q, blob %q", cfg.Storage.Databases.Core, cfg.Storage.Databases.Blob)
 	}
 
 	// ── Database folders ────────────────────────────────────────────────────────
 	if err := os.MkdirAll(filepath.Dir(cfg.Storage.Databases.Core), os.ModePerm); err != nil {
-		logger.Get().Error("unable to access the folder for the core database", "err", err)
-		fmt.Scanln()
-		os.Exit(1)
+		return fmt.Errorf("unable to access the folder for the core database: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(cfg.Storage.Databases.Blob), os.ModePerm); err != nil {
-		logger.Get().Error("unable to access the folder for the blob database", "err", err)
-		fmt.Scanln()
-		os.Exit(1)
+		return fmt.Errorf("unable to access the folder for the blob database: %w", err)
 	}
 
 	// ── Download blob.db ────────────────────────────────────────────────────────
 	if cfg.Storage.Blob.Download {
 		if err := downloader.DownloadIfNotExists(logger.Get(), cfg.Storage.Databases.Blob, cfg.Storage.Blob.URL); err != nil {
-			logger.Get().Error("unable to download blob.db", "err", err)
-			fmt.Scanln()
-			os.Exit(1)
+			return fmt.Errorf("unable to download blob.db: %w", err)
 		}
 	}
 
 	// ── Blob database schema ────────────────────────────────────────────────────
 	blobStore := db.NewSQLiteStore(logger.Get(), cfg.Storage.Databases.Blob)
 	if err := blobStore.Open(); err != nil {
-		logger.Get().Error("unable to connect to blob.db", "err", err)
-		fmt.Scanln()
-		os.Exit(1)
+		return fmt.Errorf("unable to connect to blob.db: %w", err)
 	}
+	defer blobStore.Close()
 
 	if err := blobStore.MigrateFile(data.FS, "sql/blob_db/base.sql"); err != nil {
-		blobStore.Close()
-		logger.Get().Error("unable to initialize blob.db", "err", err)
-		fmt.Scanln()
-		os.Exit(1)
+		return fmt.Errorf("unable to initialize blob.db: %w", err)
 	}
 
+	// The core store attaches blob.db below.
 	if err := blobStore.Close(); err != nil {
-		logger.Get().Error("unable to close blob.db", "err", err)
-		fmt.Scanln()
-		os.Exit(1)
+		return fmt.Errorf("unable to close blob.db: %w", err)
 	}
 
 	// ── Database store ──────────────────────────────────────────────────────────
 	store := db.NewSQLiteStore(logger.Get(), cfg.Storage.Databases.Core, db.WithAttach("blob", cfg.Storage.Databases.Blob))
 	if err := store.Open(); err != nil {
-		logger.Get().Error("unable to connect to core.db", "err", err)
-		fmt.Scanln()
-		os.Exit(1)
+		return fmt.Errorf("unable to connect to core.db: %w", err)
 	}
 	defer store.Close()
 
 	// ── Database migrations ─────────────────────────────────────────────────────
 	if err := store.MigrateFile(data.FS, "sql/core_db/base.sql"); err != nil {
-		logger.Get().Error("unable to initialize core.db", "err", err)
-		fmt.Scanln()
-		os.Exit(1)
+		return fmt.Errorf("unable to initialize core.db: %w", err)
 	}
 
 	if err := store.MigrateUp(data.FS, "sql/core_db/updates"); err != nil {
-		logger.Get().Error("unable to apply core.db updates", "err", err)
-		fmt.Scanln()
-		os.Exit(1)
+		return fmt.Errorf("unable to apply core.db updates: %w", err)
 	}
 
 	// ── Services & Servers ──────────────────────────────────────────────────────
@@ -169,23 +156,21 @@ func main() {
 	apiServer := api.NewServer(logger.Get(), routes.NewHandler(apiSvc, apiAuthenticator, logBus), store)
 
 	gameLogger := slog.New(logBus.Handler(logger.Get().Handler()))
-	gameSvc := gameservices.NewService(logger.Get(), store)
+	gameSvc := gameservices.NewService(store)
 	gameServer := game.NewServer(gameLogger, gameSvc)
 
 	interruptCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	go func() {
-		apiServer.ListenAndServe(cfg.Servers.API)
-		stop()
-	}()
+	serveErr := make(chan error, 2)
+	go func() { serveErr <- apiServer.ListenAndServe(cfg.Servers.API) }()
+	go func() { serveErr <- gameServer.ListenAndServe(cfg.Servers.Game) }()
 
-	go func() {
-		gameServer.ListenAndServe(cfg.Servers.Game)
-		stop()
-	}()
-
-	<-interruptCtx.Done()
+	var err error
+	select {
+	case <-interruptCtx.Done():
+	case err = <-serveErr:
+	}
 
 	// Wait for interrupt signal to gracefully shut down the server with a timeout of 10 seconds.
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -194,4 +179,5 @@ func main() {
 	logBus.Close() // end log watch streams
 	apiServer.Shutdown(shutdownCtx)
 	gameServer.Shutdown(shutdownCtx)
+	return err
 }

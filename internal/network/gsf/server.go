@@ -140,6 +140,9 @@ func (s *Server) Shutdown(ctx context.Context) error {
 
 func (s *Server) handleConn(ctx context.Context, netConn net.Conn) {
 	conn := NewConn(netConn, s.Codec, s.Hooks.OnNotify)
+	go conn.writeQueue()
+	defer close(conn.closed)
+
 	if s.Hooks.OnConnect != nil {
 		s.Hooks.OnConnect(conn)
 	}
@@ -157,10 +160,10 @@ func (s *Server) handleConn(ctx context.Context, netConn net.Conn) {
 	}
 }
 
-// connClosed reports whether the client has closed the connection,
-// e.g. it sends LOGOUT on exit and closes the socket without waiting for the response.
+// connClosed reports whether the connection is already closed, e.g. the client sends LOGOUT on exit
+// and closes the socket without waiting for the response, or an earlier notify has failed.
 func connClosed(err error) bool {
-	return errors.Is(err, syscall.EPIPE) || errors.Is(err, syscall.ECONNRESET)
+	return errors.Is(err, syscall.EPIPE) || errors.Is(err, syscall.ECONNRESET) || errors.Is(err, net.ErrClosed)
 }
 
 func disconnectReason(err error) string {
@@ -178,7 +181,7 @@ func disconnectReason(err error) string {
 }
 
 func (s *Server) processRequest(ctx context.Context, conn *Conn) error {
-	data, err := s.readMessage(conn.stream)
+	data, err := s.readMessage(conn.reader)
 	if err != nil {
 		return err
 	}
@@ -236,15 +239,13 @@ func (s *Server) processRequest(ctx context.Context, conn *Conn) error {
 	// after the request is logged.
 	if sendErr == nil && handlerErr == nil {
 		for _, n := range res.notifies {
-			if sendErr = conn.SendNotify(n.MsgType, n.Body); sendErr != nil {
-				break
-			}
+			conn.SendNotify(n.MsgType, n.Body)
 		}
 	}
 
 	// A GSF error is sent to the client as the error response
 	// and keeps the connection, any other handler error closes it.
-	if sendErr != nil || errors.As(handlerErr, new(wrap.GSFError)) {
+	if sendErr != nil || errors.As(handlerErr, new(Error)) {
 		return sendErr
 	}
 	return handlerErr
@@ -252,7 +253,7 @@ func (s *Server) processRequest(ctx context.Context, conn *Conn) error {
 
 // respond sends the error response for a GSF error, or the response body if the handler wrote one.
 func respond(conn *Conn, res *Response, handlerErr error) error {
-	var gsfErr wrap.GSFError
+	var gsfErr Error
 	if errors.As(handlerErr, &gsfErr) {
 		res.Header().ResultCode = int32(resultcode.ERR)
 		res.Header().AppCode = int32(gsfErr.AppCode())
@@ -265,8 +266,8 @@ func respond(conn *Conn, res *Response, handlerErr error) error {
 	return conn.Send(res.Header(), res.Body())
 }
 
-func (s *Server) readMessage(stream *bufio.ReadWriter) ([]byte, error) {
-	length, err := s.Codec.ReadLength(stream)
+func (s *Server) readMessage(reader *bufio.Reader) ([]byte, error) {
+	length, err := s.Codec.ReadLength(reader)
 	if err != nil {
 		return nil, err
 	}
@@ -278,7 +279,7 @@ func (s *Server) readMessage(stream *bufio.ReadWriter) ([]byte, error) {
 	}
 
 	data := make([]byte, length)
-	if _, err := io.ReadFull(stream, data); err != nil {
+	if _, err := io.ReadFull(reader, data); err != nil {
 		return nil, err
 	} else if data[len(data)-1] != 0 {
 		return nil, fmt.Errorf("invalid message")
