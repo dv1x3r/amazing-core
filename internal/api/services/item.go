@@ -26,13 +26,7 @@ type Item struct {
 	InteriorContainer w2.Dropdown      `json:"interior_container"`
 	House             w2.Dropdown      `json:"house"`
 	HouseStage        w2.Field[int]    `json:"house_stage"`
-
-	Icon             string `json:"icon"`
-	HasWin3D         bool   `json:"has_win_3d"`
-	HasOSX3D         bool   `json:"has_osx_3d"`
-	HasText          bool   `json:"has_text"`
-	HasInventoryIcon bool   `json:"has_inventory_icon"`
-	HasShopIcon      bool   `json:"has_shop_icon"`
+	Icon              string           `json:"icon"`
 }
 
 func (s *Service) GetItemGrid(ctx context.Context, req w2.GetGridRequest) (w2.GetGridResponse[Item], error) {
@@ -54,11 +48,6 @@ func (s *Service) GetItemGrid(ctx context.Context, req w2.GetGridRequest) (w2.Ge
 			"hit.name as house",
 			"it.house_stage",
 			"icon.cdnid",
-			"coalesce(flags.has_win_3d, 0)",
-			"coalesce(flags.has_osx_3d, 0)",
-			"coalesce(flags.has_text, 0)",
-			"coalesce(flags.has_inventory_icon, 0)",
-			"coalesce(flags.has_shop_icon, 0)",
 		},
 		Where: map[string]string{
 			"id":          "it.id",
@@ -101,20 +90,6 @@ func (s *Service) GetItemGrid(ctx context.Context, req w2.GetGridRequest) (w2.Ge
 			sb.JoinWithOption(sqlbuilder.LeftJoin, "asset_container as iac", "iac.id = it.interior_container_id")
 			sb.JoinWithOption(sqlbuilder.LeftJoin, "item as hit", "hit.id = it.house_item_id")
 			sb.JoinWithOption(sqlbuilder.LeftJoin, containerIconJoin, "icon.container_id = it.container_id and icon.rn = 1")
-			sb.JoinWithOption(sqlbuilder.LeftJoin, `(
-					select
-						am.container_id,
-						max(iif(at.name = 'Prefab_Unity3D' and a.asset_group_id is null, 1, 0)) as has_win_3d,
-						max(iif(at.name = 'Prefab_Unity3D' and a.asset_group_id is null and am.osx_asset_id is not null, 1, 0)) as has_osx_3d,
-						max(iif(at.name = 'Text', 1, 0)) as has_text,
-						max(iif(at.name = 'Images' and ag.name = 'Inventory Icon', 1, 0)) as has_inventory_icon,
-						max(iif(at.name = 'Images' and (a.asset_group_id is null or (ag.name in ('Exterior Icon', 'Interior Icon') and a.res_name like '%tier1%')), 1, 0)) as has_shop_icon
-					from asset_container_assetmap as am
-					join asset as a on a.id = am.win_asset_id
-					left join asset_type as at on at.id = a.asset_type_id
-					left join asset_group as ag on ag.id = a.asset_group_id
-					group by am.container_id
-				) as flags`, "flags.container_id = it.container_id")
 		},
 		Scan: func(rows *sql.Rows, record *Item) error {
 			var categories, slots sql.Null[string]
@@ -134,11 +109,6 @@ func (s *Service) GetItemGrid(ctx context.Context, req w2.GetGridRequest) (w2.Ge
 				&record.House.Text,
 				&record.HouseStage,
 				&icon,
-				&record.HasWin3D,
-				&record.HasOSX3D,
-				&record.HasText,
-				&record.HasInventoryIcon,
-				&record.HasShopIcon,
 			); err != nil {
 				return fmt.Errorf("scan: %w", err)
 			}

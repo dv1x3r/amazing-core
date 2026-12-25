@@ -10,6 +10,7 @@ export function createRandomNameLayout() {
     },
     recid: 'id',
     recordHeight: 28,
+    disableCVS: true,
     show: {
       header: true,
       footer: true,
@@ -80,7 +81,7 @@ function openRandomNamePopup(event) {
   const record = event.owner.get(event.detail.recid)
   const isEditMode = record != null
   const form = new w2form({
-    name: `randomNameForm`,
+    name: 'randomNameForm',
     url: '/api/v1/randname/form',
     record: record,
     fields: [
@@ -131,7 +132,7 @@ function openRandomNamePopup(event) {
   w2popup.open({
     title: isEditMode ? 'Edit Random Name' : 'New Random Name',
     body: '<div id="popup-form" style="width: 100%; height: 100%;"></div>',
-    width: 600, height: 270, showMax: false, resizable: false,
+    width: 600, height: 260, showMax: false, resizable: false,
   })
     .then(() => form.render('#popup-form'))
     .close(() => form.destroy())

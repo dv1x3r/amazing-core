@@ -22,15 +22,12 @@ var (
 )
 
 type Category struct {
-	ID         int              `json:"id"`
-	OID        w2.Field[string] `json:"oid"`
-	OIDStr     string           `json:"oid_str"`
-	Name       w2.Field[string] `json:"name"`
-	Parent     w2.Dropdown      `json:"parent"`
-	IsPublic   w2.Field[bool]   `json:"is_public"`
-	IsOutdoor  w2.Field[bool]   `json:"is_outdoor"`
-	IsWalkover w2.Field[bool]   `json:"is_walkover"`
-	ShowInDock w2.Field[bool]   `json:"show_in_dock"`
+	ID       int              `json:"id"`
+	OID      w2.Field[string] `json:"oid"`
+	OIDStr   string           `json:"oid_str"`
+	Name     w2.Field[string] `json:"name"`
+	Parent   w2.Dropdown      `json:"parent"`
+	IsPublic w2.Field[bool]   `json:"is_public"`
 }
 
 func (s *Service) GetCategoryGrid(ctx context.Context, req w2.GetGridRequest) (w2.GetGridResponse[Category], error) {
@@ -42,23 +39,19 @@ func (s *Service) GetCategoryGrid(ctx context.Context, req w2.GetGridRequest) (w
 			"ic.gsfoid",
 			"ic.name",
 			"ic.is_public",
-			"ic.is_outdoor",
-			"ic.is_walkover",
-			"ic.show_in_dock",
 			"ic.parent_id",
 			"icp.name as parent_name",
 		},
 		Where: map[string]string{
-			"id":        "ic.id",
-			"oid":       "ic.gsfoid",
-			"name":      "ic.name",
-			"container": "ac.gsfoid || ' - ' || ac.name",
+			"id":   "ic.id",
+			"oid":  "ic.gsfoid",
+			"name": "ic.name",
 		},
 		OrderBy: map[string]string{
-			"id":        "ic.id",
-			"oid":       "ic.gsfoid",
-			"name":      "ic.name",
-			"container": "ac.gsfoid",
+			"id":     "ic.id",
+			"oid":    "ic.gsfoid",
+			"name":   "ic.name",
+			"parent": "icp.name",
 		},
 		Build: func(sb *sqlbuilder.SelectBuilder, _ w2db.GetGridBuildOptions) {
 			sb.JoinWithOption(sqlbuilder.LeftJoin, "item_category as icp", "icp.id = ic.parent_id")
@@ -69,9 +62,6 @@ func (s *Service) GetCategoryGrid(ctx context.Context, req w2.GetGridRequest) (w
 				&record.OID,
 				&record.Name,
 				&record.IsPublic,
-				&record.IsOutdoor,
-				&record.IsWalkover,
-				&record.ShowInDock,
 				&record.Parent.ID,
 				&record.Parent.Text,
 			); err != nil {
@@ -89,17 +79,14 @@ func (s *Service) CreateCategory(ctx context.Context, req w2.SaveFormRequest[Cat
 	id, err := w2db.InsertContext(ctx, s.store.DB(), w2db.InsertOptions{
 		Into: "item_category",
 		Values: map[string]any{
-			"gsfoid":       oidOrNext(req.Record.OID, "item_category", oidtype.UNTYPED),
-			"name":         req.Record.Name,
-			"parent_id":    req.Record.Parent.ID,
-			"is_public":    req.Record.IsPublic,
-			"is_outdoor":   req.Record.IsOutdoor,
-			"is_walkover":  req.Record.IsWalkover,
-			"show_in_dock": req.Record.ShowInDock,
+			"gsfoid":    oidOrNext(req.Record.OID, "item_category", oidtype.UNTYPED),
+			"name":      req.Record.Name,
+			"parent_id": req.Record.Parent.ID,
+			"is_public": req.Record.IsPublic,
 		},
 	})
 	if s.store.IsErrConstraintUnique(err) {
-		return 0, wrap.IfErr(op, ErrCategoryExists)
+		return 0, ErrCategoryExists
 	}
 	return id, wrap.IfErr(op, err)
 }
@@ -110,13 +97,10 @@ func (s *Service) UpdateCategory(ctx context.Context, req w2.SaveFormRequest[Cat
 		_, err := w2db.UpdateContext(ctx, tx, w2db.UpdateOptions{
 			Update: "item_category",
 			Values: map[string]any{
-				"gsfoid":       oidOrNext(req.Record.OID, "item_category", oidtype.UNTYPED),
-				"name":         req.Record.Name,
-				"parent_id":    req.Record.Parent.ID,
-				"is_public":    req.Record.IsPublic,
-				"is_outdoor":   req.Record.IsOutdoor,
-				"is_walkover":  req.Record.IsWalkover,
-				"show_in_dock": req.Record.ShowInDock,
+				"gsfoid":    oidOrNext(req.Record.OID, "item_category", oidtype.UNTYPED),
+				"name":      req.Record.Name,
+				"parent_id": req.Record.Parent.ID,
+				"is_public": req.Record.IsPublic,
 			},
 			Where: map[string]any{
 				"id": req.Record.ID,
@@ -174,39 +158,17 @@ func (s *Service) hasCategoryCycle(ctx context.Context, tx *sql.Tx, updatedCateg
 }
 
 func (s *Service) setItemCategories(ctx context.Context, tx *sql.Tx, itemID int, categories []w2.Dropdown) error {
-	var categoryIDs []int
-	for _, category := range categories {
-		categoryIDs = append(categoryIDs, category.ID.V)
-	}
-
-	// 1. delete not presented
-	dlb := sqlbuilder.DeleteFrom("item_category_map")
-	dlb.Where(dlb.EQ("item_id", itemID))
-	if len(categories) > 0 {
-		dlb.Where(dlb.NotIn("category_id", sqlbuilder.List(categoryIDs)))
-	}
-
-	query, args := dlb.BuildWithFlavor(sqlbuilder.SQLite)
-	if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+	if _, err := tx.ExecContext(ctx, "delete from item_category_map where item_id = ?;", itemID); err != nil {
 		return fmt.Errorf("delete categories: %w", err)
 	}
-
-	if len(categories) == 0 {
-		return nil
+	for _, category := range categories {
+		_, err := tx.ExecContext(ctx, `
+				insert or ignore into item_category_map (item_id, category_id)
+				values (?, ?);
+			`, itemID, category.ID.V)
+		if err != nil {
+			return fmt.Errorf("insert category %d: %w", category.ID.V, err)
+		}
 	}
-
-	// 2. add if not exists
-	ib := sqlbuilder.NewInsertBuilder()
-	ib.SetFlavor(sqlbuilder.SQLite)
-	ib.InsertIgnoreInto("item_category_map")
-	ib.Cols("item_id", "category_id")
-	for _, categoryID := range categoryIDs {
-		ib.Values(itemID, categoryID)
-	}
-	query, args = ib.BuildWithFlavor(sqlbuilder.SQLite)
-	if _, err := tx.ExecContext(ctx, query, args...); err != nil {
-		return fmt.Errorf("insert categories: %w", err)
-	}
-
 	return nil
 }

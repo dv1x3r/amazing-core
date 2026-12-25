@@ -2,7 +2,6 @@ package services
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -68,26 +67,18 @@ func (s *Service) generateMetadata(ctx context.Context, cacheScript []byte, entr
 	}
 
 	streamOutput := s.logger != nil && s.logger.Handler().Enabled(ctx, slog.LevelDebug)
-	_, err = s.python.RunScriptWithOptions(ctx, cacheScript, python.RunOptions{
-		StreamOutput: streamOutput,
-	}, "--manifest", manifestPath)
-	if err != nil {
+	if err := s.python.RunScript(ctx, cacheScript, streamOutput, "--manifest", manifestPath); err != nil {
 		return fmt.Errorf("run cache tool: %w", err)
 	}
 
-	tx, err := s.store.DB().BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-
+	// No transaction, an update rewrites the whole file row and would block the writes of the game.
 	for hash, entry := range entries {
-		if err := s.updateMetadata(ctx, tx, hash, entry); err != nil {
+		if err := s.updateMetadata(ctx, hash, entry); err != nil {
 			return err
 		}
 	}
 
-	return tx.Commit()
+	return nil
 }
 
 func writeMetadataManifest(path string, entries map[string]MetadataManifestEntry) error {
@@ -104,14 +95,14 @@ func writeMetadataManifest(path string, entries map[string]MetadataManifestEntry
 	return os.WriteFile(path, data, 0o644)
 }
 
-func (s *Service) updateMetadata(ctx context.Context, tx *sql.Tx, hash string, entry MetadataManifestEntry) error {
+func (s *Service) updateMetadata(ctx context.Context, hash string, entry MetadataManifestEntry) error {
 	metadata, err := os.ReadFile(entry.JSONPath)
 	if err != nil {
 		return fmt.Errorf("read metadata file: hash: %s, path: %s, err: %w", hash, entry.FilePath, err)
 	}
 
 	const query = "update blob.asset_file set metadata = jsonb(?), updated_at = unixepoch() where hash = ?;"
-	if _, err = tx.ExecContext(ctx, query, string(metadata), hash); err != nil {
+	if _, err = s.store.DB().ExecContext(ctx, query, string(metadata), hash); err != nil {
 		return fmt.Errorf("update metadata: hash: %s, path: %s, err: %w", hash, entry.FilePath, err)
 	}
 

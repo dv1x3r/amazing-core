@@ -67,7 +67,7 @@ func (s *Service) CreateSiteFrame(ctx context.Context, req w2.SaveFormRequest[Si
 		},
 	})
 	if s.store.IsErrConstraintUnique(err) {
-		return 0, wrap.IfErr(op, ErrSiteFrameExists)
+		return 0, ErrSiteFrameExists
 	}
 	return id, wrap.IfErr(op, err)
 }

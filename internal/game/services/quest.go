@@ -20,7 +20,7 @@ import (
 var ErrQuestNotFound = errors.New("quest not found")
 
 // GetNPCQuest returns the quest the NPC offers to the player with its steps, or nil.
-// Story quests go first by ordinal, each until the player completes it. Then the jobs go in a loop.
+// The quests go by ordinal, each until the player completes it. Then the repeatable ones go in a loop.
 // Nothing is offered during the cooldown of the last completed quest.
 func (s *Service) GetNPCQuest(ctx context.Context, platform gsf.Platform, playerOID, npcOID types.OID) (*types.Quest, error) {
 	const op = "game.Service.GetNPCQuest"
@@ -30,21 +30,22 @@ func (s *Service) GetNPCQuest(ctx context.Context, platform gsf.Platform, player
 	var quest types.Quest
 	err := s.store.DB().QueryRowContext(ctx, `
 			with
-			npc_quest as (
-				select q.id, q.container_id, q.ordinal, q.cooldown, q.repeatable
-				from quest as q
-				join npc as n on n.id = q.npc_id
-				join asset_container as ac on ac.id = n.container_id
-				where ac.gsfoid = ? and q.parent_id is null
-			),
 			closed_quest as (
 				select pq.id, pq.quest_id, pq.completed_at
 				from player_quest as pq
 				join player as pl on pl.id = pq.player_id
 				where pl.gsfoid = ? and pq.completed_at is not null
 			),
+			npc_quest as (
+				select q.id, q.container_id, q.ordinal, q.cooldown, q.repeatable,
+					q.id in (select quest_id from closed_quest) as closed
+				from quest as q
+				join npc as n on n.id = q.npc_id
+				join asset_container as ac on ac.id = n.container_id
+				where ac.gsfoid = ? and q.parent_id is null
+			),
 			last_quest as (
-				select nq.ordinal, nq.repeatable, cq.completed_at + nq.cooldown as available_at
+				select nq.ordinal, cq.completed_at + nq.cooldown as available_at
 				from closed_quest as cq
 				join npc_quest as nq on nq.id = cq.quest_id
 				order by cq.completed_at desc, cq.id desc
@@ -54,10 +55,10 @@ func (s *Service) GetNPCQuest(ctx context.Context, platform gsf.Platform, player
 			from npc_quest as nq
 			left join last_quest as lq on true
 			where coalesce(lq.available_at, 0) <= unixepoch()
-				and (nq.repeatable or nq.id not in (select quest_id from closed_quest))
-			order by nq.repeatable, nq.repeatable and coalesce(lq.repeatable, 0) and nq.ordinal <= lq.ordinal, nq.ordinal
+				and (nq.repeatable or not nq.closed)
+			order by nq.closed, nq.closed and nq.ordinal <= lq.ordinal, nq.ordinal
 			limit 1;
-		`, npcOID, playerOID).Scan(&questID, &containerID, &quest.Ordinal)
+		`, playerOID, npcOID).Scan(&questID, &containerID, &quest.Ordinal)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -90,7 +91,9 @@ func (s *Service) getQuestSteps(ctx context.Context, platform gsf.Platform, ques
 	stepRows, err := w2db.SelectContext(ctx, s.store.DB(), w2db.SelectOptions[row]{
 		Query: "select container_id, ordinal from quest where parent_id = ? order by ordinal;",
 		Args:  []any{questID},
-		Scan:  func(rows *sql.Rows, r *row) error { return rows.Scan(&r.containerID, &r.step.Ordinal) },
+		Scan: func(rows *sql.Rows, r *row) error {
+			return rows.Scan(&r.containerID, &r.step.Ordinal)
+		},
 	})
 	if err != nil {
 		return nil, err
@@ -164,7 +167,9 @@ func (s *Service) CreatePlayerQuest(ctx context.Context, playerOID, questOID typ
 			order by q.ordinal;
 		`,
 		Args: []any{questID},
-		Scan: func(rows *sql.Rows, st *step) error { return rows.Scan(&st.questID, &st.oid) },
+		Scan: func(rows *sql.Rows, st *step) error {
+			return rows.Scan(&st.questID, &st.oid)
+		},
 	})
 	if err != nil {
 		return types.OID{}, nil, wrap.IfErr(op, err)

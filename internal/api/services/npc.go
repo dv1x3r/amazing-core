@@ -24,13 +24,7 @@ type NPC struct {
 	Name      w2.Field[string] `json:"name"`
 	IsLocked  w2.Field[bool]   `json:"is_locked"`
 	Quests    int              `json:"quests"`
-
-	Icon            string `json:"icon"`
-	HasWin3D        bool   `json:"has_win_3d"`
-	HasOSX3D        bool   `json:"has_osx_3d"`
-	HasLocation     bool   `json:"has_location"`
-	HasText         bool   `json:"has_text"`
-	HasRelationship bool   `json:"has_relationship"`
+	Icon      string           `json:"icon"`
 }
 
 func (s *Service) GetNPCGrid(ctx context.Context, req w2.GetGridRequest) (w2.GetGridResponse[NPC], error) {
@@ -47,11 +41,6 @@ func (s *Service) GetNPCGrid(ctx context.Context, req w2.GetGridRequest) (w2.Get
 			"n.is_locked",
 			"coalesce(q.quests, 0) as quests",
 			"icon.cdnid",
-			"coalesce(flags.has_win_3d, 0)",
-			"coalesce(flags.has_osx_3d, 0)",
-			"coalesce(flags.has_location, 0)",
-			"coalesce(flags.has_text, 0)",
-			"coalesce(flags.has_relationship, 0)",
 		},
 		Where: map[string]string{
 			"id":        "n.id",
@@ -75,20 +64,6 @@ func (s *Service) GetNPCGrid(ctx context.Context, req w2.GetGridRequest) (w2.Get
 				"q.npc_id = n.id",
 			)
 			sb.JoinWithOption(sqlbuilder.LeftJoin, containerIconJoin, "icon.container_id = n.container_id and icon.rn = 1")
-			sb.JoinWithOption(sqlbuilder.LeftJoin, `(
-					select
-						am.container_id,
-						max(iif(at.name = 'Prefab_Unity3D' and ag.name = '3D Prefab', 1, 0)) as has_win_3d,
-						max(iif(at.name = 'Prefab_Unity3D' and ag.name = '3D Prefab' and am.osx_asset_id is not null, 1, 0)) as has_osx_3d,
-						max(iif(at.name = 'Location_Unity3D', 1, 0)) as has_location,
-						max(iif(at.name = 'Text', 1, 0)) as has_text,
-						max(iif(at.name = 'Relationship_Text', 1, 0)) as has_relationship
-					from asset_container_assetmap as am
-					join asset as a on a.id = am.win_asset_id
-					left join asset_type as at on at.id = a.asset_type_id
-					left join asset_group as ag on ag.id = a.asset_group_id
-					group by am.container_id
-				) as flags`, "flags.container_id = n.container_id")
 		},
 		Scan: func(rows *sql.Rows, record *NPC) error {
 			var icon *string
@@ -102,11 +77,6 @@ func (s *Service) GetNPCGrid(ctx context.Context, req w2.GetGridRequest) (w2.Get
 				&record.IsLocked,
 				&record.Quests,
 				&icon,
-				&record.HasWin3D,
-				&record.HasOSX3D,
-				&record.HasLocation,
-				&record.HasText,
-				&record.HasRelationship,
 			); err != nil {
 				return err
 			}
@@ -129,7 +99,7 @@ func (s *Service) CreateNPC(ctx context.Context, req w2.SaveFormRequest[NPC]) (i
 		},
 	})
 	if s.store.IsErrConstraintUnique(err) {
-		return 0, wrap.IfErr(op, ErrNPCExists)
+		return 0, ErrNPCExists
 	}
 	return id, wrap.IfErr(op, err)
 }
@@ -161,7 +131,7 @@ func (s *Service) DeleteNPCs(ctx context.Context, req w2.RemoveGridRequest) erro
 		IDField: "id",
 	})
 	if s.store.IsErrConstraintTrigger(err) {
-		return wrap.IfErr(op, ErrNPCInUse)
+		return ErrNPCInUse
 	}
 	return wrap.IfErr(op, err)
 }

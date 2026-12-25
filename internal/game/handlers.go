@@ -10,7 +10,6 @@ import (
 	"github.com/dv1x3r/amazing-core/internal/game/services"
 	"github.com/dv1x3r/amazing-core/internal/game/worldsync"
 	"github.com/dv1x3r/amazing-core/internal/lib/ratelimit"
-	"github.com/dv1x3r/amazing-core/internal/lib/wrap"
 	"github.com/dv1x3r/amazing-core/internal/network/gsf"
 	"github.com/dv1x3r/amazing-core/internal/network/gsf/messages"
 	"github.com/dv1x3r/amazing-core/internal/network/gsf/notify"
@@ -107,23 +106,23 @@ func (h *Handler) Login(w gsf.ResponseWriter, r *gsf.Request) error {
 		return err
 	}
 	if !h.loginLimiter.Allow(r.Conn().RemoteIP()) {
-		return wrap.WithGSFError(errors.New("too many login attempts"), appcode.AUTH)
+		return gsf.NewError(errors.New("too many login attempts"), appcode.AUTH)
 	}
 
 	playerOID, err := h.svc.LoginOrCreatePlayer(r.Context(), req.LoginID, req.Password)
 	if err != nil {
-		return wrap.WithGSFError(err, loginAppCode(err))
+		return gsf.NewError(err, loginAppCode(err))
 	}
 	platform := gsf.ParsePlatformFromMachineOS(req.ClientEnvInfo.MachineOS)
 
 	player, err := h.svc.GetPlayer(r.Context(), platform, playerOID)
 	if err != nil {
-		return wrap.WithGSFError(err, appcode.INTERNAL_ERROR)
+		return gsf.NewError(err, appcode.INTERNAL_ERROR)
 	}
 
 	playerInfo, err := h.svc.GetPlayerInfoTO(r.Context(), playerOID)
 	if err != nil {
-		return wrap.WithGSFError(err, appcode.INTERNAL_ERROR)
+		return gsf.NewError(err, appcode.INTERNAL_ERROR)
 	}
 
 	// RELOGIN sends back the player name of the response as the login name.
@@ -152,13 +151,11 @@ func loginAppCode(err error) appcode.AppCode {
 
 // Logout closes the session of the connection when the player leaves the game.
 func (h *Handler) Logout(w gsf.ResponseWriter, r *gsf.Request) error {
-	req := &messages.LogoutRequest{}
-	if err := r.Read(req); err != nil {
+	if err := r.Read(&messages.LogoutRequest{}); err != nil {
 		return err
 	}
 	h.sessions.Logout(r.Conn())
-	res := &messages.LogoutResponse{}
-	return w.Write(res)
+	return w.Write(&messages.LogoutResponse{})
 }
 
 // Relogin keeps the session after a reconnect by binding the new USER connection to it.
@@ -169,7 +166,7 @@ func (h *Handler) Relogin(w gsf.ResponseWriter, r *gsf.Request) error {
 		return err
 	}
 	if !h.sessions.Relogin(r.Conn(), req.SessionOID, req.ConversationID, req.LoginName) {
-		return wrap.WithGSFError(errors.New("session expired"), appcode.SESSION)
+		return gsf.NewError(errors.New("session expired"), appcode.SESSION)
 	}
 	res := &messages.ReloginResponse{}
 	return w.Write(res)
@@ -177,27 +174,22 @@ func (h *Handler) Relogin(w gsf.ResponseWriter, r *gsf.Request) error {
 
 // Heartbeat keeps the USER connection alive and gives the client the server time.
 func (h *Handler) Heartbeat(w gsf.ResponseWriter, r *gsf.Request) error {
-	req := &messages.HeartbeatRequest{}
-	if err := r.Read(req); err != nil {
+	if err := r.Read(&messages.HeartbeatRequest{}); err != nil {
 		return err
 	}
-	res := &messages.HeartbeatResponse{
+	return w.Write(&messages.HeartbeatResponse{
 		PlayerStats:       []types.PlayerStats{},
 		CurrentServerTime: gsf.UnixTime{Time: time.Now().UTC()},
 		QueueNotify:       []types.PlayerNotify{},
-	}
-	return w.Write(res)
+	})
 }
 
 // GetTiers answers the login with no subscription tiers, tiers are not implemented.
 func (h *Handler) GetTiers(w gsf.ResponseWriter, r *gsf.Request) error {
-	req := &messages.GetTiersRequest{}
-	if err := r.Read(req); err != nil {
+	if err := r.Read(&messages.GetTiersRequest{}); err != nil {
 		return err
 	}
-	res := &messages.GetTiersResponse{}
-	res.Tiers = []types.Tier{}
-	return w.Write(res)
+	return w.Write(&messages.GetTiersResponse{Tiers: []types.Tier{}})
 }
 
 // GetRequiredExperience lets the level-up reward play, RewardSequenceScriptLevelUp reads the asset map of the level.
@@ -254,83 +246,66 @@ func (h *Handler) ValidateName(w gsf.ResponseWriter, r *gsf.Request) error {
 
 // SelectPlayerName lets the registration continue, every family name is accepted.
 func (h *Handler) SelectPlayerName(w gsf.ResponseWriter, r *gsf.Request) error {
-	req := &messages.SelectPlayerNameRequest{}
-	if err := r.Read(req); err != nil {
+	if err := r.Read(&messages.SelectPlayerNameRequest{}); err != nil {
 		return err
 	}
-	res := &messages.SelectPlayerNameResponse{}
-	return w.Write(res)
+	return w.Write(&messages.SelectPlayerNameResponse{})
 }
 
 // CheckUsername lets the registration continue, every username is free for now.
 func (h *Handler) CheckUsername(w gsf.ResponseWriter, r *gsf.Request) error {
-	req := &messages.CheckUsernameRequest{}
-	if err := r.Read(req); err != nil {
+	if err := r.Read(&messages.CheckUsernameRequest{}); err != nil {
 		return err
 	}
-	res := &messages.CheckUsernameResponse{}
-	return w.Write(res)
+	return w.Write(&messages.CheckUsernameResponse{})
 }
 
 // RegisterPlayer lets the registration finish, the player is created at the first login.
 func (h *Handler) RegisterPlayer(w gsf.ResponseWriter, r *gsf.Request) error {
-	req := &messages.RegisterPlayerRequest{}
-	if err := r.Read(req); err != nil {
+	if err := r.Read(&messages.RegisterPlayerRequest{}); err != nil {
 		return err
 	}
-	res := &messages.RegisterPlayerResponse{}
-	res.PlayerOID = types.OID{Class: 1, Type: 2, Server: 3, Number: 4}
-	return w.Write(res)
+	return w.Write(&messages.RegisterPlayerResponse{PlayerOID: types.OID{Class: 1, Type: 2, Server: 3, Number: 4}})
 }
 
 // ── Inventory ────────────────────────────────────────────────────────────────
 
 // GetPublicItemCategories lets the registration classify the temporary items of the new player.
 func (h *Handler) GetPublicItemCategories(w gsf.ResponseWriter, r *gsf.Request) error {
-	req := &messages.GetPublicItemCategoriesRequest{}
-	if err := r.Read(req); err != nil {
+	if err := r.Read(&messages.GetPublicItemCategoriesRequest{}); err != nil {
 		return err
 	}
 	categories, err := h.svc.GetItemCategories(r.Context(), true)
 	if err != nil {
 		return err
 	}
-	res := &messages.GetPublicItemCategoriesResponse{}
-	res.ItemCategories = categories
-	return w.Write(res)
+	return w.Write(&messages.GetPublicItemCategoriesResponse{ItemCategories: categories})
 }
 
 // GetCMSItemCategories lets the client map item categories to item types like Clothing, Decoration or Yard,
 // the inventory and the item placement depend on it.
 func (h *Handler) GetCMSItemCategories(w gsf.ResponseWriter, r *gsf.Request) error {
-	req := &messages.GetCMSItemCategoriesRequest{}
-	if err := r.Read(req); err != nil {
+	if err := r.Read(&messages.GetCMSItemCategoriesRequest{}); err != nil {
 		return err
 	}
 	categories, err := h.svc.GetItemCategories(r.Context(), false)
 	if err != nil {
 		return err
 	}
-	res := &messages.GetCMSItemCategoriesResponse{}
-	res.ItemCategories = categories
-	return w.Write(res)
+	return w.Write(&messages.GetCMSItemCategoriesResponse{ItemCategories: categories})
 }
 
 // GetBuildObjects answers the builder with no maze pieces, maze pieces are not implemented.
 func (h *Handler) GetBuildObjects(w gsf.ResponseWriter, r *gsf.Request) error {
-	req := &messages.GetBuildObjectsRequest{}
-	if err := r.Read(req); err != nil {
+	if err := r.Read(&messages.GetBuildObjectsRequest{}); err != nil {
 		return err
 	}
-	res := &messages.GetBuildObjectsResponse{}
-	res.PlayerBuildObjects = []types.PlayerBuildObject{}
-	return w.Write(res)
+	return w.Write(&messages.GetBuildObjectsResponse{PlayerBuildObjects: []types.PlayerBuildObject{}})
 }
 
 // GetInventoryObjects fills the inventory with the items the player has not placed, attached or worn.
 func (h *Handler) GetInventoryObjects(w gsf.ResponseWriter, r *gsf.Request) error {
-	req := &messages.GetInventoryObjectsRequest{}
-	if err := r.Read(req); err != nil {
+	if err := r.Read(&messages.GetInventoryObjectsRequest{}); err != nil {
 		return err
 	}
 	session, err := h.session(r)
@@ -341,28 +316,22 @@ func (h *Handler) GetInventoryObjects(w gsf.ResponseWriter, r *gsf.Request) erro
 	if err != nil {
 		return err
 	}
-	res := &messages.GetInventoryObjectsResponse{}
-	res.PlayerItems = items
-	return w.Write(res)
+	return w.Write(&messages.GetInventoryObjectsResponse{PlayerItems: items})
 }
 
 // GetPublicItemsByOIDs answers with no item definitions, the request is not implemented.
 func (h *Handler) GetPublicItemsByOIDs(w gsf.ResponseWriter, r *gsf.Request) error {
-	req := &messages.GetPublicItemsByOIDsRequest{}
-	if err := r.Read(req); err != nil {
+	if err := r.Read(&messages.GetPublicItemsByOIDsRequest{}); err != nil {
 		return err
 	}
-	res := &messages.GetPublicItemsByOIDsResponse{}
-	res.Items = []types.Item{}
-	return w.Write(res)
+	return w.Write(&messages.GetPublicItemsByOIDsResponse{Items: []types.Item{}})
 }
 
 // ── Avatars ──────────────────────────────────────────────────────────────────
 
 // GetAvatars gives the client the Zings of the player for the avatar switcher.
 func (h *Handler) GetAvatars(w gsf.ResponseWriter, r *gsf.Request) error {
-	req := &messages.GetAvatarsRequest{}
-	if err := r.Read(req); err != nil {
+	if err := r.Read(&messages.GetAvatarsRequest{}); err != nil {
 		return err
 	}
 	session, err := h.session(r)
@@ -373,20 +342,15 @@ func (h *Handler) GetAvatars(w gsf.ResponseWriter, r *gsf.Request) error {
 	if err != nil {
 		return err
 	}
-	res := &messages.GetAvatarsResponse{}
-	res.Avatars = avatars
-	return w.Write(res)
+	return w.Write(&messages.GetAvatarsResponse{Avatars: avatars})
 }
 
 // GetAvatarItems answers an old clothing request with no items, the clothes come from GetOutfitItems.
 func (h *Handler) GetAvatarItems(w gsf.ResponseWriter, r *gsf.Request) error {
-	req := &messages.GetAvatarItemsRequest{}
-	if err := r.Read(req); err != nil {
+	if err := r.Read(&messages.GetAvatarItemsRequest{}); err != nil {
 		return err
 	}
-	res := &messages.GetAvatarItemsResponse{}
-	res.AvatarItems = []types.PlayerItem{}
-	return w.Write(res)
+	return w.Write(&messages.GetAvatarItemsResponse{AvatarItems: []types.PlayerItem{}})
 }
 
 // UpdatePlayerActiveAvatar saves the Zing the player switched to and shows it to the players nearby.
@@ -544,17 +508,14 @@ func (h *Handler) ReplaceOutfitItems(w gsf.ResponseWriter, r *gsf.Request) error
 
 // GetZones gives the client the zones it loads the world and the NPC spawn points from.
 func (h *Handler) GetZones(w gsf.ResponseWriter, r *gsf.Request) error {
-	req := &messages.GetZonesRequest{}
-	if err := r.Read(req); err != nil {
+	if err := r.Read(&messages.GetZonesRequest{}); err != nil {
 		return err
 	}
 	zones, err := h.svc.GetZones(r.Context(), h.platform(r))
 	if err != nil {
 		return err
 	}
-	res := &messages.GetZonesResponse{}
-	res.Zones = zones
-	return w.Write(res)
+	return w.Write(&messages.GetZonesResponse{Zones: zones})
 }
 
 // InitLocation loads the location of the player and tells the client where the SYNC server is.
@@ -590,7 +551,7 @@ func (h *Handler) InitLocation(w gsf.ResponseWriter, r *gsf.Request) error {
 	// Not a zone: the location of a home is the OID of its owner, the visitors send it too.
 	res.Home, err = h.svc.GetPlayerHome(r.Context(), session.platform, req.LocOID, config.Get().Settings.Winter)
 	if errors.Is(err, sql.ErrNoRows) {
-		return wrap.WithGSFError(err, appcode.NOT_FOUND)
+		return gsf.NewError(err, appcode.NOT_FOUND)
 	}
 	if err != nil {
 		return err
@@ -693,7 +654,7 @@ func (h *Handler) AttachSingleItem(w gsf.ResponseWriter, r *gsf.Request) error {
 	}
 	err = h.svc.AttachMazeItem(r.Context(), session.player.OID, req.ParentOID, req.ChildOID, req.Ordinal)
 	if errors.Is(err, services.ErrMazeItemNotFound) {
-		return wrap.WithGSFError(err, appcode.NOT_FOUND)
+		return gsf.NewError(err, appcode.NOT_FOUND)
 	}
 	if err != nil {
 		return err
@@ -719,12 +680,18 @@ func (h *Handler) EnterBuilding(w gsf.ResponseWriter, r *gsf.Request) error {
 	return w.Write(res)
 }
 
-// GetAllBuildings answers the zone load with no buildings, buildings are not implemented.
+// GetAllBuildings gives the buildings of the zone, the client asks for their stages with GET_RULE_COUNT_LIST.
+// It sends it on the zone load and again after every completed quest.
 func (h *Handler) GetAllBuildings(w gsf.ResponseWriter, r *gsf.Request) error {
-	if err := r.Read(&messages.GetAllBuildingsRequest{}); err != nil {
+	req := &messages.GetAllBuildingsRequest{}
+	if err := r.Read(req); err != nil {
 		return err
 	}
-	return w.Write(&messages.GetAllBuildingsResponse{Buildings: []types.Building{}})
+	buildings, err := h.svc.GetZoneBuildings(r.Context(), h.platform(r), req.ZoneOID)
+	if err != nil {
+		return err
+	}
+	return w.Write(&messages.GetAllBuildingsResponse{Buildings: buildings})
 }
 
 // ── Social ───────────────────────────────────────────────────────────────────
@@ -738,7 +705,7 @@ func (h *Handler) GetOtherPlayerDetails(w gsf.ResponseWriter, r *gsf.Request) er
 	details, err := h.svc.GetOtherPlayerDetails(r.Context(), h.platform(r), req.PlayerOID)
 	if errors.Is(err, sql.ErrNoRows) {
 		// PlayerInfoCache handles the error response (OtherPlayerDetailErrorHandler).
-		return wrap.WithGSFError(err, appcode.NOT_FOUND)
+		return gsf.NewError(err, appcode.NOT_FOUND)
 	}
 	if err != nil {
 		return err
@@ -750,17 +717,14 @@ func (h *Handler) GetOtherPlayerDetails(w gsf.ResponseWriter, r *gsf.Request) er
 
 // GetChatChannelTypes enables the chat, the client maps the channel OIDs to its channels.
 func (h *Handler) GetChatChannelTypes(w gsf.ResponseWriter, r *gsf.Request) error {
-	req := &messages.GetChatChannelTypesRequest{}
-	if err := r.Read(req); err != nil {
+	if err := r.Read(&messages.GetChatChannelTypesRequest{}); err != nil {
 		return err
 	}
-	res := &messages.GetChatChannelTypesResponse{}
-	res.ChatChannelTypes = []types.ChatChannelType{
+	return w.Write(&messages.GetChatChannelTypesResponse{ChatChannelTypes: []types.ChatChannelType{
 		{OID: types.OIDFromInt64(chatPrivateOID), Value: chatchanneltypevalue.PRIVATE},
 		{OID: types.OIDFromInt64(chatPrivateGroupOID), Value: chatchanneltypevalue.PRIVATE_GROUP},
 		{OID: types.OIDFromInt64(chatLocalOID), Value: chatchanneltypevalue.LOCAL},
-	}
-	return w.Write(res)
+	}})
 }
 
 // SendMessage delivers a local chat message to the players in the same location.
@@ -771,7 +735,7 @@ func (h *Handler) SendMessage(w gsf.ResponseWriter, r *gsf.Request) error {
 	}
 	// Local chat goes to every player nearby, a modified client could send megabytes.
 	if utf8.RuneCountInString(req.Message) > maxChatMessageLength {
-		return wrap.WithGSFError(errors.New("chat message is too long"), appcode.INPUT)
+		return gsf.NewError(errors.New("chat message is too long"), appcode.INPUT)
 	}
 
 	message := req.Message
@@ -807,24 +771,18 @@ func (h *Handler) SendMessage(w gsf.ResponseWriter, r *gsf.Request) error {
 
 // GetAnnouncements answers the login with no announcements, they are not implemented.
 func (h *Handler) GetAnnouncements(w gsf.ResponseWriter, r *gsf.Request) error {
-	req := &messages.GetAnnouncementsRequest{}
-	if err := r.Read(req); err != nil {
+	if err := r.Read(&messages.GetAnnouncementsRequest{}); err != nil {
 		return err
 	}
-	res := &messages.GetAnnouncementsResponse{}
-	res.Announcements = []types.Announcement{}
-	return w.Write(res)
+	return w.Write(&messages.GetAnnouncementsResponse{Announcements: []types.Announcement{}})
 }
 
 // GetOnlineStatuses answers the friend list with no online statuses, friends are not implemented.
 func (h *Handler) GetOnlineStatuses(w gsf.ResponseWriter, r *gsf.Request) error {
-	req := &messages.GetOnlineStatusesRequest{}
-	if err := r.Read(req); err != nil {
+	if err := r.Read(&messages.GetOnlineStatusesRequest{}); err != nil {
 		return err
 	}
-	res := &messages.GetOnlineStatusesResponse{}
-	res.OnlineStatuses = []types.OnlineStatus{}
-	return w.Write(res)
+	return w.Write(&messages.GetOnlineStatusesResponse{OnlineStatuses: []types.OnlineStatus{}})
 }
 
 // GetFriendshipRequestCounts answers the friend list with no requests, friends are not implemented.
@@ -885,22 +843,36 @@ func (h *Handler) GetPlayerNPCs(w gsf.ResponseWriter, r *gsf.Request) error {
 	return w.Write(res)
 }
 
-// GetRuleCountList gives the rule counters, NPCsDownloader picks the NPC spawn point by one.
+// GetRuleCountList gives the rule counters: the NPC spawn points and the building stages of the player.
 func (h *Handler) GetRuleCountList(w gsf.ResponseWriter, r *gsf.Request) error {
 	req := &messages.GetRuleCountListRequest{}
 	if err := r.Read(req); err != nil {
+		return err
+	}
+	session, err := h.session(r)
+	if err != nil {
+		return err
+	}
+	stages, err := h.svc.GetPlayerBuildingStages(r.Context(), session.player.OID)
+	if err != nil {
 		return err
 	}
 	res := &messages.GetRuleCountListResponse{}
 	res.ItemPairs = make([]types.OIDLongPair, 0, len(req.Items))
 	for i, oid := range req.Items {
 		pair := types.OIDLongPair{A: oid}
-		// NPCsDownloader looks for the "SpawnPoint_<count>" location asset,
-		// and falls back to "SpawnPoint_Default" or the first one.
-		if i < len(req.Expressions) && req.Expressions[i] == "Counter.NPCSpawnPoint" {
-			pair.B = gsf.NewNullable[int64](0)
+		if i < len(req.Expressions) {
+			switch req.Expressions[i] {
+			case "Counter.NPCSpawnPoint":
+				// NPCsDownloader looks for the "SpawnPoint_<count>" location asset,
+				// and falls back to "SpawnPoint_Default" or the first one.
+				pair.B = gsf.NewNullable[int64](0)
+			case "Counter.ConstructionStage":
+				// TODO: nothing raises the stage yet, the client has no rules for it
+				pair.B = gsf.NewNullable(stages[oid])
+			}
+			// TODO: other expressions (wheel respawn timers) are not evaluated yet
 		}
-		// TODO: other expressions (Counter.ConstructionStage, wheel respawn timers) are not evaluated yet
 		res.ItemPairs = append(res.ItemPairs, pair)
 	}
 	return w.Write(res)
@@ -975,24 +947,18 @@ func (h *Handler) GetNPCsWithQuestOffer(w gsf.ResponseWriter, r *gsf.Request) er
 
 // GetPlayerQuests answers the NPC with no player quests, the quest history is not implemented.
 func (h *Handler) GetPlayerQuests(w gsf.ResponseWriter, r *gsf.Request) error {
-	req := &messages.GetPlayerQuestsRequest{}
-	if err := r.Read(req); err != nil {
+	if err := r.Read(&messages.GetPlayerQuestsRequest{}); err != nil {
 		return err
 	}
-	res := &messages.GetPlayerQuestsResponse{}
-	res.PlayerQuests = []types.PlayerQuest{}
-	return w.Write(res)
+	return w.Write(&messages.GetPlayerQuestsResponse{PlayerQuests: []types.PlayerQuest{}})
 }
 
 // GetPlayerQuestsByOIDs answers with no player quests, the quest history is not implemented.
 func (h *Handler) GetPlayerQuestsByOIDs(w gsf.ResponseWriter, r *gsf.Request) error {
-	req := &messages.GetPlayerQuestsByOIDsRequest{}
-	if err := r.Read(req); err != nil {
+	if err := r.Read(&messages.GetPlayerQuestsByOIDsRequest{}); err != nil {
 		return err
 	}
-	res := &messages.GetPlayerQuestsByOIDsResponse{}
-	res.PlayerQuests = []types.PlayerQuest{}
-	return w.Write(res)
+	return w.Write(&messages.GetPlayerQuestsByOIDsResponse{PlayerQuests: []types.PlayerQuest{}})
 }
 
 // GetQuestFromParent tells the client which quest an NPC offers now.
@@ -1036,7 +1002,7 @@ func (h *Handler) CreateQuest(w gsf.ResponseWriter, r *gsf.Request) error {
 	playerQuestOID, subQuests, err := h.svc.CreatePlayerQuest(r.Context(), session.player.OID, req.QuestOID)
 	if err != nil {
 		if errors.Is(err, services.ErrQuestNotFound) {
-			return wrap.WithGSFError(err, appcode.NOT_FOUND)
+			return gsf.NewError(err, appcode.NOT_FOUND)
 		}
 		return err
 	}
@@ -1059,7 +1025,7 @@ func (h *Handler) AcceptQuest(w gsf.ResponseWriter, r *gsf.Request) error {
 	}
 	if err := h.svc.SetPlayerQuestState(r.Context(), session.player.OID, req.PlayerQuestOID, queststate.ACCEPTED); err != nil {
 		if errors.Is(err, services.ErrQuestNotFound) {
-			return wrap.WithGSFError(err, appcode.NOT_FOUND)
+			return gsf.NewError(err, appcode.NOT_FOUND)
 		}
 		return err
 	}
@@ -1083,7 +1049,7 @@ func (h *Handler) StartQuest(w gsf.ResponseWriter, r *gsf.Request) error {
 	}
 	if err := h.svc.SetPlayerQuestState(r.Context(), session.player.OID, req.PlayerQuestOID, queststate.STARTED); err != nil {
 		if errors.Is(err, services.ErrQuestNotFound) {
-			return wrap.WithGSFError(err, appcode.NOT_FOUND)
+			return gsf.NewError(err, appcode.NOT_FOUND)
 		}
 		return err
 	}
@@ -1145,7 +1111,8 @@ func (h *Handler) CompleteQuest(w gsf.ResponseWriter, r *gsf.Request) error {
 	}
 	res := &messages.CompleteQuestResponse{}
 	res.IsCompleted = closed
-	res.AwardSet = []types.QuestAwardElement{}
+	// The gift step of the reward scene never ends with an empty list, and the client does not show a negative reward.
+	res.AwardSet = []types.QuestAwardElement{{Delta: -1}}
 	return w.Write(res)
 }
 
@@ -1165,7 +1132,7 @@ func (h *Handler) AbandonQuest(w gsf.ResponseWriter, r *gsf.Request) error {
 	}
 	if err := h.svc.AbandonPlayerQuest(r.Context(), session.player.OID, req.PlayerQuestOID, state); err != nil {
 		if errors.Is(err, services.ErrQuestNotFound) {
-			return wrap.WithGSFError(err, appcode.NOT_FOUND)
+			return gsf.NewError(err, appcode.NOT_FOUND)
 		}
 		return err
 	}
@@ -1208,8 +1175,7 @@ func (h *Handler) AddEvent(w gsf.ResponseWriter, r *gsf.Request) error {
 
 // GetCMSNotifications gives the notification definitions the client shows the notifications with.
 func (h *Handler) GetCMSNotifications(w gsf.ResponseWriter, r *gsf.Request) error {
-	req := &messages.GetCMSNotificationsRequest{}
-	if err := r.Read(req); err != nil {
+	if err := r.Read(&messages.GetCMSNotificationsRequest{}); err != nil {
 		return err
 	}
 	res := &messages.GetCMSNotificationsResponse{}
@@ -1264,7 +1230,7 @@ func (h *Handler) GetStoreItems(w gsf.ResponseWriter, r *gsf.Request) error {
 }
 
 // ListStores gives an NPC its store, NPCController shows the NPC Shop button only when there is one.
-// Every NPC has the same store with every item.
+// The store has the OID of the NPC, the client keeps the loaded products by the store OID.
 func (h *Handler) ListStores(w gsf.ResponseWriter, r *gsf.Request) error {
 	req := &messages.ListStoresRequest{}
 	if err := r.Read(req); err != nil {
@@ -1272,13 +1238,13 @@ func (h *Handler) ListStores(w gsf.ResponseWriter, r *gsf.Request) error {
 	}
 	res := &messages.ListStoresResponse{}
 	res.Stores = []types.Store{}
-	isNPC, err := h.svc.IsNPC(r.Context(), req.NPCOID)
+	hasStore, err := h.svc.HasNPCStore(r.Context(), req.NPCOID)
 	if err != nil {
 		return err
 	}
-	if isNPC {
+	if hasStore {
 		res.Stores = append(res.Stores, types.Store{
-			AssetContainer: types.AssetContainer{OID: services.StoreOID, AssetMap: types.AssetMap{}, AssetPackages: []types.AssetPackage{}},
+			AssetContainer: types.AssetContainer{OID: req.NPCOID, AssetMap: types.AssetMap{}, AssetPackages: []types.AssetPackage{}},
 			ZoneOID:        req.ZoneOID,
 			NPCOID:         req.NPCOID,
 		})
@@ -1286,28 +1252,18 @@ func (h *Handler) ListStores(w gsf.ResponseWriter, r *gsf.Request) error {
 	return w.Write(res)
 }
 
-// GetAllStoreItems fills a store with free products: every item in an NPC store,
+// GetAllStoreItems fills a store with free products: the items of the NPC in an NPC store,
 // the items of the opened subcategory in the World Shop.
 func (h *Handler) GetAllStoreItems(w gsf.ResponseWriter, r *gsf.Request) error {
 	req := &messages.GetAllStoreItemsRequest{}
 	if err := r.Read(req); err != nil {
 		return err
 	}
-	res := &messages.GetAllStoreItemsResponse{}
-	res.StoreItems = []types.StoreItem{}
-	var theme *types.OID
-	switch req.StoreOID {
-	case services.StoreOID:
-	case services.WorldShopOID:
-		// The World Shop asks for the items of one subcategory.
-		theme = &req.CategoryOID
-	default:
-		return w.Write(res)
-	}
-	items, err := h.svc.GetStoreItems(r.Context(), h.platform(r), theme)
+	items, err := h.svc.GetStoreItems(r.Context(), h.platform(r), req.StoreOID, req.CategoryOID)
 	if err != nil {
 		return err
 	}
+	res := &messages.GetAllStoreItemsResponse{}
 	res.StoreItems = items
 	return w.Write(res)
 }

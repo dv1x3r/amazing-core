@@ -202,7 +202,7 @@ func (s *Service) CreateContainer(ctx context.Context, req w2.SaveFormRequest[Co
 		},
 	})
 	if s.store.IsErrConstraintUnique(err) {
-		return 0, wrap.IfErr(op, ErrContainerExists)
+		return 0, ErrContainerExists
 	}
 	return id, wrap.IfErr(op, err)
 }
@@ -221,7 +221,7 @@ func (s *Service) UpdateContainer(ctx context.Context, req w2.SaveFormRequest[Co
 		},
 	})
 	if s.store.IsErrConstraintUnique(err) {
-		return wrap.IfErr(op, ErrContainerExists)
+		return ErrContainerExists
 	}
 	return wrap.IfErr(op, err)
 }
@@ -238,7 +238,7 @@ func (s *Service) AddContainerAsset(ctx context.Context, req w2.SaveFormRequest[
 		},
 	})
 	if s.store.IsErrConstraintUnique(err) {
-		return 0, wrap.IfErr(op, ErrContainerAssetExists)
+		return 0, ErrContainerAssetExists
 	}
 	return id, wrap.IfErr(op, err)
 }
@@ -368,7 +368,7 @@ func (s *Service) DeleteContainers(ctx context.Context, req w2.RemoveGridRequest
 		IDField: "id",
 	})
 	if s.store.IsErrConstraintTrigger(err) {
-		return wrap.IfErr(op, ErrContainerInUse)
+		return ErrContainerInUse
 	}
 	return wrap.IfErr(op, err)
 }

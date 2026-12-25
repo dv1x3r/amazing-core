@@ -60,7 +60,7 @@ func (s *Service) CreateQuestRule(ctx context.Context, req w2.SaveFormRequest[Qu
 		},
 	})
 	if s.store.IsErrConstraintUnique(err) {
-		return 0, wrap.IfErr(op, ErrQuestRuleExists)
+		return 0, ErrQuestRuleExists
 	}
 	return id, wrap.IfErr(op, err)
 }

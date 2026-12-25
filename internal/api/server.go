@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/dv1x3r/amazing-core/data"
@@ -19,6 +20,7 @@ import (
 	"github.com/dv1x3r/w2go/w2"
 	"github.com/dv1x3r/w2go/w2explorer"
 	"github.com/dv1x3r/w2go/w2lib"
+	"golang.org/x/time/rate"
 )
 
 type HandlerFunc func(http.ResponseWriter, *http.Request) error
@@ -31,8 +33,11 @@ type Server struct {
 func NewServer(logger *slog.Logger, handler *routes.Handler, store db.Store) *Server {
 	router := http.NewServeMux()
 
+	// The same limit per IP as the game LOGIN, against password guessing.
+	loginLimiter := middleware.RateLimiter(rate.Every(time.Second), 5, 10*time.Minute)
+
 	router.HandleFunc("GET /{$}", errorHandler(handler.GetDashboard))
-	router.HandleFunc("POST /login", errorHandler(handler.PostLogin))
+	router.Handle("POST /login", loginLimiter(errorHandler(handler.PostLogin)))
 	router.HandleFunc("POST /logout", errorHandler(handler.PostLogout))
 	router.HandleFunc("GET /cdn/{cdnid}", errorHandler(handler.GetBlob))
 
@@ -106,10 +111,19 @@ func NewServer(logger *slog.Logger, handler *routes.Handler, store db.Store) *Se
 	v1.HandleFunc("POST /store/theme/form", errorHandler(handler.PostStoreThemeForm))
 	v1.HandleFunc("POST /store/theme/remove", errorHandler(handler.PostStoreThemeRemove))
 
+	v1.HandleFunc("GET /building/grid", errorHandler(handler.GetBuildingGrid))
+	v1.HandleFunc("GET /building/dropdown", errorHandler(handler.GetBuildingDropdown))
+	v1.HandleFunc("POST /building/form", errorHandler(handler.PostBuildingForm))
+	v1.HandleFunc("POST /building/remove", errorHandler(handler.PostBuildingRemove))
+
 	v1.HandleFunc("GET /npc/grid", errorHandler(handler.GetNPCGrid))
 	v1.HandleFunc("GET /npc/dropdown", errorHandler(handler.GetNPCDropdown))
 	v1.HandleFunc("POST /npc/form", errorHandler(handler.PostNPCForm))
 	v1.HandleFunc("POST /npc/remove", errorHandler(handler.PostNPCRemove))
+
+	v1.HandleFunc("GET /npc/{id}/store/grid", errorHandler(handler.GetNPCStoreItemGrid))
+	v1.HandleFunc("POST /npc/{id}/store/form", errorHandler(handler.PostNPCStoreItemForm))
+	v1.HandleFunc("POST /npc/store/remove", errorHandler(handler.PostNPCStoreItemRemove))
 
 	v1.HandleFunc("GET /npc/{id}/quest/grid", errorHandler(handler.GetNPCQuestGrid))
 	v1.HandleFunc("POST /npc/{id}/quest/form", errorHandler(handler.PostNPCQuestForm))
@@ -130,7 +144,6 @@ func NewServer(logger *slog.Logger, handler *routes.Handler, store db.Store) *Se
 	v1.HandleFunc("POST /player/form", errorHandler(handler.PostPlayerForm))
 
 	v1.HandleFunc("GET /player/{id}/item/grid", errorHandler(handler.GetPlayerItemGrid))
-	v1.HandleFunc("GET /player/{id}/item/dropdown", errorHandler(handler.GetPlayerItemDropdown))
 	v1.HandleFunc("POST /player/{id}/item/form", errorHandler(handler.PostPlayerItemForm))
 	v1.HandleFunc("POST /player/item/remove", errorHandler(handler.PostPlayerItemRemove))
 
@@ -149,6 +162,10 @@ func NewServer(logger *slog.Logger, handler *routes.Handler, store db.Store) *Se
 	v1.HandleFunc("GET /player/{id}/npc/grid", errorHandler(handler.GetPlayerNPCGrid))
 	v1.HandleFunc("POST /player/{id}/npc/form", errorHandler(handler.PostPlayerNPCForm))
 	v1.HandleFunc("POST /player/npc/remove", errorHandler(handler.PostPlayerNPCRemove))
+
+	v1.HandleFunc("GET /player/{id}/building/grid", errorHandler(handler.GetPlayerBuildingGrid))
+	v1.HandleFunc("POST /player/{id}/building/form", errorHandler(handler.PostPlayerBuildingForm))
+	v1.HandleFunc("POST /player/building/remove", errorHandler(handler.PostPlayerBuildingRemove))
 
 	v1.HandleFunc("GET /player/{id}/quest/grid", errorHandler(handler.GetPlayerQuestGrid))
 	v1.HandleFunc("POST /player/{id}/quest/form", errorHandler(handler.PostPlayerQuestForm))
@@ -202,14 +219,14 @@ func NewServer(logger *slog.Logger, handler *routes.Handler, store db.Store) *Se
 	}
 }
 
-func (s *Server) ListenAndServe(address string) {
+// ListenAndServe returns nil after Shutdown.
+func (s *Server) ListenAndServe(address string) error {
 	s.server.Addr = address
 	s.logger.Info("starting the api server on " + address)
-	if err := s.server.ListenAndServe(); err != nil {
-		if !errors.Is(err, http.ErrServerClosed) {
-			s.logger.Error(err.Error())
-		}
+	if err := s.server.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+		return err
 	}
+	return nil
 }
 
 func (s *Server) Shutdown(ctx context.Context) {
@@ -256,7 +273,7 @@ func errorHandler(handler HandlerFunc) http.HandlerFunc {
 		message := err.Error()
 
 		// do not expose details of 500 errors if not in debug
-		if status >= 500 && config.Get().Logger.Level != "debug" {
+		if status >= 500 && !strings.HasPrefix(config.Get().Logger.Level, "debug") {
 			message = http.StatusText(status)
 		}
 

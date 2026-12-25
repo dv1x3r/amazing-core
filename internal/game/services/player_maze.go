@@ -85,7 +85,9 @@ func (s *Service) GetPlayerHome(ctx context.Context, platform gsf.Platform, owne
 			order by pm.id;
 		`,
 		Args: []any{ownerOID},
-		Scan: func(rows *sql.Rows, r *row) error { return rows.Scan(&r.mazeOID, &r.houseOID, &r.containerID) },
+		Scan: func(rows *sql.Rows, r *row) error {
+			return rows.Scan(&r.mazeOID, &r.houseOID, &r.containerID)
+		},
 	})
 	if err != nil {
 		return nil, wrap.IfErr(op, err)

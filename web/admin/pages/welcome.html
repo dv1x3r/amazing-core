@@ -9,11 +9,16 @@
   <section>
     <h3>Assets</h3>
     <p>
-      <b>Asset</b> is a single resource file, such as Unity asset bundle, treenode, json, image, or audio file.
+      <b>Asset</b> describes a cache file: a Unity asset bundle, treenode, json, image, or audio file.
+      <br>
+      <b>Asset File</b> is the cache file itself in <code>blob.db</code>, served by the built-in CDN.
+      Import the files first, then the assets from them.
       <br>
       <b>Asset Container</b> is a group of assets. It can contain multiple assets and/or asset packages.
       <br>
       <b>Asset Package</b> is an asset container that is referenced by another asset container.
+      <br>
+      <b>Site Frame</b> is the root asset container with the core assets, such as the camera and shaders.
     </p>
     <p>
       A container row has the Windows asset and the optional OSX asset,
@@ -29,56 +34,44 @@
   <section>
     <h3>World</h3>
     <p>
-      <b>Players</b> manage player records, avatars, outfits, inventory items, and home/maze data.
+      <b>Zones</b> are the maps with their scene and spawn points.
+      <br>
+      <b>Buildings</b> are the NPC shops and areas of the zones, every player has their own stage of each.
+      <br>
+      <b>NPCs</b> are placed in the zones, each has its own asset container.
+      <br>
+      <b>Quests</b> are offered by the NPCs, with their steps and rules.
     </p>
   </section>
 
   <section>
-    <h3>Templates</h3>
+    <h3>Items</h3>
     <p>
-      Definitions shared by all players. Player-owned copies are managed under <b>World</b>.
+      <b>Items</b> are everything a player can own, wear or place: clothing, furniture, houses, pets.
       <br>
-      <b>Avatars</b> contain Zing avatar collection.
+      <b>Item Categories</b> define what the client can do with an item.
       <br>
-      <b>Items</b> contain item collection.
-      <br>
-      <b>NPCs</b> contain NPCs placed in zones, each with its own asset container.
-      <br>
-      <b>Quests</b> contain quests offered by NPCs, with their order and rewards.
-      <br>
-      <b>Zones</b> contain zone scene containers.
+      <b>Store Themes</b> are the World Shop categories.
     </p>
   </section>
 
   <section>
-    <h3>Reference</h3>
+    <h3>Players</h3>
     <p>
-      <b>Item Categories</b> contain item categories definition.
+      <b>Players</b> manage the player records with their avatars, outfits, items, mazes, NPC relationships, building stages and quests.
       <br>
-      <b>Random Names</b> contain random name parts for player name generation.
+      <b>Avatars</b> are the Zings a player can have.
+      <br>
+      <b>Random Names</b> are the name parts for the player name generation.
     </p>
   </section>
 
   <section>
-    <h3>Config</h3>
-    <p>
-      <b>Site Frame</b> contains the root asset container with core assets such as camera and shaders.
-    </p>
-  </section>
-
-  <section>
-    <h3>Requests</h3>
+    <h3>Tools</h3>
     <p>
       <b>Log Watcher</b> provides a watcher to monitor and analyze game requests in real time.
-    </p>
-  </section>
-
-  <section>
-    <h3>SQL Explorer and Asset Files</h3>
-    <p>
-      The <b>SQL Explorer</b> provides direct access to <code>core.db</code>, along with a few example queries.
       <br>
-      <b>Asset Files</b> manages <code>blob.db</code>, where uploaded cache files are stored for the built-in CDN.
+      <b>SQL Explorer</b> provides direct access to <code>core.db</code>, along with a few example queries.
     </p>
   </section>
 

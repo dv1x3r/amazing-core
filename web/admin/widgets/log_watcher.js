@@ -10,6 +10,7 @@ export function createLogWatcherGrid() {
     name: 'logWatcherGrid',
     recid: 'id',
     recordHeight: 24,
+    disableCVS: true,
     show: {
       footer: true,
       toolbar: true,

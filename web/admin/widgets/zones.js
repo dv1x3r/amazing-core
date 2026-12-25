@@ -11,6 +11,7 @@ export function createZoneLayout() {
     },
     recid: 'id',
     recordHeight: 28,
+    disableCVS: true,
     show: {
       header: true,
       footer: true,
@@ -28,6 +29,7 @@ export function createZoneLayout() {
         field: 'id',
         text: 'ID',
         size: '60px',
+        hidden: true,
         sortable: true,
         searchable: 'int',
       },
@@ -44,7 +46,7 @@ export function createZoneLayout() {
       'text': 'contains',
     },
     sortData: [
-      { field: 'id', direction: 'asc' },
+      { field: 'container', direction: 'asc' },
     ],
     onAdd: function(event) { openZonePopup(event) },
     onEdit: function(event) { openZonePopup(event) },

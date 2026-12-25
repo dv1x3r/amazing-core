@@ -65,6 +65,7 @@ func (s *Service) GetPlayerAvatars(ctx context.Context, platform gsf.Platform, p
 	return playerAvatars, nil
 }
 
+// GetActivePlayerAvatar returns the first avatar when none is active, e.g. the active one was deleted in the dashboard.
 func (s *Service) GetActivePlayerAvatar(ctx context.Context, platform gsf.Platform, playerOID types.OID) (types.PlayerAvatar, error) {
 	const op = "game.Service.GetActivePlayerAvatar"
 
@@ -79,7 +80,9 @@ func (s *Service) GetActivePlayerAvatar(ctx context.Context, platform gsf.Platfo
 			from player_avatar as pa
 			join player as pl on pl.id = pa.player_id
 			left join player_avatar_outfit as pao on pao.player_avatar_id = pa.id and pao.outfit_no = pa.outfit_no
-			where pl.gsfoid = ? and pa.is_active = 1;
+			where pl.gsfoid = ?
+			order by pa.is_active desc, pa.id
+			limit 1;
 		`, playerOID)
 
 	var playerAvatar types.PlayerAvatar

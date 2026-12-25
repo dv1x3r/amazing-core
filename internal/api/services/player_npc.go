@@ -64,7 +64,7 @@ func (s *Service) CreatePlayerNPC(ctx context.Context, req w2.SaveFormRequest[Pl
 		},
 	})
 	if s.store.IsErrConstraintUnique(err) {
-		return 0, wrap.IfErr(op, ErrPlayerNPCExists)
+		return 0, ErrPlayerNPCExists
 	}
 	return id, wrap.IfErr(op, err)
 }
@@ -83,7 +83,7 @@ func (s *Service) UpdatePlayerNPC(ctx context.Context, req w2.SaveFormRequest[Pl
 		},
 	})
 	if s.store.IsErrConstraintUnique(err) {
-		return wrap.IfErr(op, ErrPlayerNPCExists)
+		return ErrPlayerNPCExists
 	}
 	return wrap.IfErr(op, err)
 }

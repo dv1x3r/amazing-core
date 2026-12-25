@@ -59,7 +59,7 @@ func (s *Service) CreateZone(ctx context.Context, req w2.SaveFormRequest[Zone]) 
 		},
 	})
 	if s.store.IsErrConstraintUnique(err) {
-		return 0, wrap.IfErr(op, ErrZoneExists)
+		return 0, ErrZoneExists
 	}
 	return id, wrap.IfErr(op, err)
 }

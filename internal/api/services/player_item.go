@@ -21,7 +21,6 @@ type PlayerItem struct {
 	OID          w2.Field[string] `json:"oid"`
 	OIDStr       string           `json:"oid_str"`
 	Item         w2.Dropdown      `json:"item"`
-	PlayerAvatar w2.Dropdown      `json:"player_avatar"`
 	PlayerOutfit w2.Dropdown      `json:"player_outfit"`
 	AvatarSlot   w2.Dropdown      `json:"avatar_slot"`
 	Quantity     w2.Field[int]    `json:"quantity"`
@@ -42,10 +41,8 @@ func (s *Service) GetPlayerItemGrid(ctx context.Context, req w2.GetGridRequest, 
 			"pi.gsfoid",
 			"pi.item_id",
 			"it.name as item_name",
-			"pi.player_avatar_id",
-			"(pa.gsfoid || ' - ' || pa.name) as player_avatar_name",
 			"pi.player_avatar_outfit_id",
-			"(poa.name || ' / Outfit #' || po.outfit_no) as player_avatar_outfit_name",
+			"(pa.name || ' / Outfit #' || po.outfit_no) as player_avatar_outfit_name",
 			"pi.avatar_slot_id",
 			"avs.slot as avatar_slot_name",
 			"pi.quantity",
@@ -62,9 +59,8 @@ func (s *Service) GetPlayerItemGrid(ctx context.Context, req w2.GetGridRequest, 
 			sb.JoinWithOption(sqlbuilder.LeftJoin, "item as hit", "hit.id = hpi.item_id")
 			sb.JoinWithOption(sqlbuilder.LeftJoin, "player_item as ppi", "ppi.id = pi.parent_player_item_id")
 			sb.JoinWithOption(sqlbuilder.LeftJoin, "item as pit", "pit.id = ppi.item_id")
-			sb.JoinWithOption(sqlbuilder.LeftJoin, "player_avatar as pa", "pa.id = pi.player_avatar_id")
 			sb.JoinWithOption(sqlbuilder.LeftJoin, "player_avatar_outfit as po", "po.id = pi.player_avatar_outfit_id")
-			sb.JoinWithOption(sqlbuilder.LeftJoin, "player_avatar as poa", "poa.id = po.player_avatar_id")
+			sb.JoinWithOption(sqlbuilder.LeftJoin, "player_avatar as pa", "pa.id = po.player_avatar_id")
 			sb.JoinWithOption(sqlbuilder.LeftJoin, "avatar_slot as avs", "avs.id = pi.avatar_slot_id")
 			sb.Where(sb.EQ("pi.player_id", playerID))
 			if !opts.Counting {
@@ -77,8 +73,6 @@ func (s *Service) GetPlayerItemGrid(ctx context.Context, req w2.GetGridRequest, 
 				&record.OID,
 				&record.Item.ID,
 				&record.Item.Text,
-				&record.PlayerAvatar.ID,
-				&record.PlayerAvatar.Text,
 				&record.PlayerOutfit.ID,
 				&record.PlayerOutfit.Text,
 				&record.AvatarSlot.ID,
@@ -110,7 +104,6 @@ func (s *Service) CreatePlayerItem(ctx context.Context, req w2.SaveFormRequest[P
 				"player_id":               playerID,
 				"gsfoid":                  oidOrNext(req.Record.OID, "player_item", oidtype.UNTYPED),
 				"item_id":                 req.Record.Item.ID,
-				"player_avatar_id":        req.Record.PlayerAvatar.ID,
 				"player_avatar_outfit_id": req.Record.PlayerOutfit.ID,
 				"avatar_slot_id":          req.Record.AvatarSlot.ID,
 				"quantity":                req.Record.Quantity,
@@ -145,7 +138,6 @@ func (s *Service) UpdatePlayerItem(ctx context.Context, req w2.SaveFormRequest[P
 		Values: map[string]any{
 			"gsfoid":                  oidOrNext(req.Record.OID, "player_item", oidtype.UNTYPED),
 			"item_id":                 req.Record.Item.ID,
-			"player_avatar_id":        req.Record.PlayerAvatar.ID,
 			"player_avatar_outfit_id": req.Record.PlayerOutfit.ID,
 			"avatar_slot_id":          req.Record.AvatarSlot.ID,
 			"quantity":                req.Record.Quantity,
@@ -155,7 +147,7 @@ func (s *Service) UpdatePlayerItem(ctx context.Context, req w2.SaveFormRequest[P
 		},
 	})
 	if s.store.IsErrConstraintUnique(err) {
-		return wrap.IfErr(op, ErrPlayerItemExists)
+		return ErrPlayerItemExists
 	}
 	return wrap.IfErr(op, err)
 }

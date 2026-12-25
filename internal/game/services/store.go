@@ -13,27 +13,37 @@ import (
 	"github.com/dv1x3r/w2go/w2db"
 )
 
-// StoreOID is the store of every NPC, it sells every item for free.
-// The type is the store type of WorldShopSVCS.WORLD_SHOP_STORE_ID.
-var StoreOID = types.OID{Class: 4, Type: 72, Server: 0, Number: 1}
-
-// WorldShopOID is WorldShopSVCS.WORLD_SHOP_STORE_ID, it sells the items of the requested subcategory.
+// WorldShopOID is WorldShopSVCS.WORLD_SHOP_STORE_ID.
 var WorldShopOID = types.OID{Class: 4, Type: 72, Server: 0, Number: 2946993}
 
 var ErrStoreItemNotFound = errors.New("store item not found")
 
+// GetCurrencies returns the currencies, the first one is the default and the currency of every price.
 func (s *Service) GetCurrencies(ctx context.Context, platform gsf.Platform) ([]types.Currency, error) {
 	const op = "game.Service.GetCurrencies"
-	var containerID int
-	err := s.store.DB().QueryRowContext(ctx, "select id from asset_container where name = 'Currency Coinz';").Scan(&containerID)
+
+	containerIDs, err := w2db.SelectContext(ctx, s.store.DB(), w2db.SelectOptions[int]{
+		Query: "select container_id from currency order by id;",
+		Scan: func(rows *sql.Rows, containerID *int) error {
+			return rows.Scan(containerID)
+		},
+	})
 	if err != nil {
 		return nil, wrap.IfErr(op, err)
 	}
-	container, err := s.GetAssetContainer(ctx, platform, containerID)
-	if err != nil {
-		return nil, wrap.IfErr(op, err)
+	if len(containerIDs) == 0 {
+		return nil, wrap.IfErr(op, errors.New("the currency table is empty"))
 	}
-	return []types.Currency{{AssetContainer: container, IsDefault: gsf.NewNullable(true)}}, nil
+
+	currencies := make([]types.Currency, 0, len(containerIDs))
+	for i, containerID := range containerIDs {
+		container, err := s.GetAssetContainer(ctx, platform, containerID)
+		if err != nil {
+			return nil, wrap.IfErr(op, err)
+		}
+		currencies = append(currencies, types.Currency{AssetContainer: container, IsDefault: gsf.NewNullable(i == 0)})
+	}
+	return currencies, nil
 }
 
 func (s *Service) GetStoreThemes(ctx context.Context, platform gsf.Platform) ([]types.StoreTheme, error) {
@@ -51,7 +61,9 @@ func (s *Service) GetStoreThemes(ctx context.Context, platform gsf.Platform) ([]
 			left join asset_container as pc on pc.id = p.container_id
 			order by st.id;
 		`,
-		Scan: func(rows *sql.Rows, r *row) error { return rows.Scan(&r.containerID, &r.parent, &r.ordinal) },
+		Scan: func(rows *sql.Rows, r *row) error {
+			return rows.Scan(&r.containerID, &r.parent, &r.ordinal)
+		},
 	})
 	if err != nil {
 		return nil, wrap.IfErr(op, err)
@@ -70,7 +82,8 @@ func (s *Service) GetStoreThemes(ctx context.Context, platform gsf.Platform) ([]
 	return themes, nil
 }
 
-func (s *Service) GetStoreItems(ctx context.Context, platform gsf.Platform, themeOID *types.OID) ([]types.StoreItem, error) {
+// GetStoreItems returns the items of the World Shop subcategory, or the items of the NPC, the store of an NPC has its OID.
+func (s *Service) GetStoreItems(ctx context.Context, platform gsf.Platform, storeOID, categoryOID types.OID) ([]types.StoreItem, error) {
 	const op = "game.Service.GetStoreItems"
 
 	currencies, err := s.GetCurrencies(ctx, platform)
@@ -79,21 +92,28 @@ func (s *Service) GetStoreItems(ctx context.Context, platform gsf.Platform, them
 	}
 	currency := currencies[0]
 
-	var theme any
-	if themeOID != nil {
-		theme = themeOID.Int64()
-	}
 	itemIDs, err := w2db.SelectContext(ctx, s.store.DB(), w2db.SelectOptions[int]{
 		Query: `
 			select i.id
 			from item as i
 			left join store_theme as st on st.id = i.store_theme_id
 			left join asset_container as ac on ac.id = st.container_id
-			where i.house_item_id is null and (? is null or ac.gsfoid = ?)
+			where i.house_item_id is null and (
+				(? = ? and ac.gsfoid = ?)
+				or i.id in (
+					select si.item_id
+					from npc_store_item as si
+					join npc as n on n.id = si.npc_id
+					join asset_container as nc on nc.id = n.container_id
+					where nc.gsfoid = ?
+				)
+			)
 			order by i.id;
 		`,
-		Args: []any{theme, theme},
-		Scan: func(rows *sql.Rows, itemID *int) error { return rows.Scan(itemID) },
+		Args: []any{storeOID, WorldShopOID, categoryOID, storeOID},
+		Scan: func(rows *sql.Rows, itemID *int) error {
+			return rows.Scan(itemID)
+		},
 	})
 	if err != nil {
 		return nil, wrap.IfErr(op, err)
@@ -107,7 +127,7 @@ func (s *Service) GetStoreItems(ctx context.Context, platform gsf.Platform, them
 		}
 		storeItem := types.StoreItem{
 			ObjectOID:     item.OID,
-			StoreOID:      StoreOID,
+			StoreOID:      storeOID,
 			Quantity:      -1, // GSFStoreItem.UNLIMITED
 			PurchaseLimit: -1,
 			Price:         0,
@@ -253,7 +273,7 @@ func (s *Service) GetBuybackItem(ctx context.Context, platform gsf.Platform, pla
 	}
 	storeItem := &types.StoreItem{
 		ObjectOID:     item.OID,
-		StoreOID:      StoreOID,
+		StoreOID:      WorldShopOID,
 		Quantity:      -1, // GSFStoreItem.UNLIMITED
 		PurchaseLimit: -1,
 		Price:         0,
@@ -291,7 +311,7 @@ func (s *Service) SellStoreItems(ctx context.Context, platform gsf.Platform, pla
 				join asset_container as ac on ac.id = i.container_id
 				where pl.gsfoid = ? and ac.gsfoid = ? and pi.player_maze_id is null and pi.parent_player_item_id is null
 				order by pi.player_avatar_outfit_id is not null,
-					exists (select 1 from player_item as c where c.parent_player_item_id = pi.id),
+					(select count(*) from player_item as c where c.parent_player_item_id = pi.id),
 					exists (
 						select 1
 						from player_maze as pm
@@ -310,6 +330,14 @@ func (s *Service) SellStoreItems(ctx context.Context, platform gsf.Platform, pla
 		if quantity > 1 {
 			_, err = tx.ExecContext(ctx, "update player_item set quantity = quantity - 1 where id = ?;", playerItemID)
 		} else {
+			// The client sells the upgrades itself only after it has loaded the house.
+			_, err = tx.ExecContext(ctx, `
+				delete from player_item
+				where parent_player_item_id = ? and item_id in (select id from item where house_item_id = ?);
+			`, playerItemID, itemID)
+			if err != nil {
+				return nil, wrap.IfErr(op, err)
+			}
 			_, err = tx.ExecContext(ctx, "delete from player_item where id = ?;", playerItemID)
 		}
 		if err != nil {
@@ -364,7 +392,9 @@ func (s *Service) GetHouseUpgrades(ctx context.Context, platform gsf.Platform, p
 			order by u.house_stage;
 		`,
 		Args: []any{houseOID, playerOID},
-		Scan: func(rows *sql.Rows, itemID *int) error { return rows.Scan(itemID) },
+		Scan: func(rows *sql.Rows, itemID *int) error {
+			return rows.Scan(itemID)
+		},
 	})
 	if err != nil {
 		return nil, wrap.IfErr(op, err)

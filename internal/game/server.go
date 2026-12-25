@@ -22,8 +22,8 @@ import (
 // After LOGIN the client sends HEARTBEAT and HEARTBEAT_NOTIFY every 60 seconds.
 const idleTimeout = 10 * time.Minute
 
-// syncKeepAlive is shorter than the 60 seconds the client waits for data on the SYNC connection.
-const syncKeepAlive = 30 * time.Second
+// keepAliveInterval is shorter than the 60 seconds the client waits for data on a connection.
+const keepAliveInterval = 30 * time.Second
 
 // Server is the game server, it owns the sessions and the world, the handlers get them from it.
 type Server struct {
@@ -186,15 +186,15 @@ func NewServer(logger *slog.Logger, svc *services.Service) *Server {
 	return s
 }
 
-func (s *Server) ListenAndServe(address string) {
+// ListenAndServe returns nil after Shutdown.
+func (s *Server) ListenAndServe(address string) error {
 	s.server.Addr = address
 	s.logger.Info("starting the game server on " + address)
-	go s.keepSyncAlive()
-	if err := s.server.ListenAndServe(); err != nil {
-		if !errors.Is(err, net.ErrClosed) {
-			s.logger.Error(err.Error())
-		}
+	go s.keepAlive()
+	if err := s.server.ListenAndServe(); !errors.Is(err, net.ErrClosed) {
+		return err
 	}
+	return nil
 }
 
 func (s *Server) Shutdown(ctx context.Context) {
@@ -205,13 +205,13 @@ func (s *Server) Shutdown(ctx context.Context) {
 	}
 }
 
-func (s *Server) keepSyncAlive() {
-	ticker := time.NewTicker(syncKeepAlive)
+func (s *Server) keepAlive() {
+	ticker := time.NewTicker(keepAliveInterval)
 	defer ticker.Stop()
 	for {
 		select {
 		case <-ticker.C:
-			s.world.KeepAlive()
+			s.sessions.KeepAlive()
 		case <-s.stop:
 			return
 		}

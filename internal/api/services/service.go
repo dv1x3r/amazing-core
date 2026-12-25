@@ -2,6 +2,7 @@ package services
 
 import (
 	"log/slog"
+	"sync"
 
 	"github.com/dv1x3r/amazing-core/internal/config"
 	"github.com/dv1x3r/amazing-core/internal/lib/db"
@@ -13,6 +14,9 @@ type Service struct {
 	store       db.Store
 	deliveryURL string
 	python      *python.Runner
+
+	// importMu runs one file import at a time, two would generate the same OIDs.
+	importMu sync.Mutex
 }
 
 func NewService(logger *slog.Logger, store db.Store, cfg config.Config, pythonRunner *python.Runner) *Service {

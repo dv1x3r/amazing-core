@@ -11,6 +11,7 @@ export function createQuestLayout() {
     recid: 'id',
     recordHeight: 28,
     multiSelect: false,
+    disableCVS: true,
     show: {
       header: true,
       footer: true,
@@ -74,6 +75,7 @@ export function createQuestLayout() {
     recid: 'id',
     recordHeight: 28,
     reorderRows: true,
+    disableCVS: true,
     show: {
       header: true,
       footer: true,
@@ -101,9 +103,21 @@ export function createQuestLayout() {
         render: 'text',
       },
       {
+        field: 'steps',
+        text: '# Steps',
+        size: '60px',
+        render: 'int',
+      },
+      {
+        field: 'repeatable',
+        text: 'Repeatable',
+        size: '80px',
+        render: 'toggle',
+      },
+      {
         field: 'container',
         text: 'Asset Container',
-        size: '200px',
+        size: '300px',
         render: 'dropdown-tooltip',
       },
       {
@@ -130,18 +144,6 @@ export function createQuestLayout() {
         size: '80px',
         render: 'int',
       },
-      {
-        field: 'repeatable',
-        text: 'Repeatable',
-        size: '80px',
-        render: 'toggle',
-      },
-      {
-        field: 'steps',
-        text: '# Steps',
-        size: '60px',
-        render: 'int',
-      },
     ],
     onAdd: function(event) { openQuestPopup(event) },
     onEdit: function(event) { openQuestPopup(event) },
@@ -162,6 +164,7 @@ export function createQuestLayout() {
     recid: 'id',
     recordHeight: 28,
     reorderRows: true,
+    disableCVS: true,
     show: {
       header: true,
       footer: true,
@@ -191,7 +194,7 @@ export function createQuestLayout() {
       {
         field: 'container',
         text: 'Asset Container',
-        size: '200px',
+        size: '300px',
         render: 'dropdown-tooltip',
       },
     ],
@@ -213,6 +216,7 @@ export function createQuestLayout() {
     routeData: { id: 0 },
     recid: 'id',
     recordHeight: 28,
+    disableCVS: true,
     show: {
       header: true,
       footer: true,
@@ -235,7 +239,7 @@ export function createQuestLayout() {
       {
         field: 'item',
         text: 'Quest Item',
-        size: '260px',
+        size: '300px',
         render: 'dropdown-tooltip',
       },
       {
@@ -250,34 +254,18 @@ export function createQuestLayout() {
     onDblClick: function(event) { openQuestRulePopup(event) },
   })
 
-  const rightLayout = new w2layout({
-    name: 'questRightLayout',
-    padding: 5,
-    panels: [
-      { type: 'top', size: '50%', resizable: true, html: stepGrid },
-      { type: 'main', html: ruleGrid },
-    ],
-    onDestroy: function() {
-      stepGrid.destroy()
-      ruleGrid.destroy()
-    },
-  })
-
   const subLayout = new w2layout({
     name: 'questSubLayout',
     padding: 5,
     panels: [
-      { type: 'main', size: '50%', html: questGrid },
-      { type: 'right', size: '50%', resizable: true, html: rightLayout },
-      { type: 'bottom', size: '35%', resizable: true },
+      { type: 'top', size: '33%', resizable: true, html: questGrid },
+      { type: 'main', html: stepGrid },
+      { type: 'bottom', size: '33%', resizable: true, html: ruleGrid },
     ],
-    onRender: async function(event) {
-      await event.complete
-      event.owner.load('bottom', '/admin/pages/quests.html')
-    },
     onDestroy: function() {
       questGrid.destroy()
-      rightLayout.destroy()
+      stepGrid.destroy()
+      ruleGrid.destroy()
     },
   })
 
@@ -299,11 +287,13 @@ export function createQuestLayout() {
   async function reloadRuleGrid(questID) {
     ruleGrid.routeData.id = questID
     ruleGrid.clear()
-    if (questID == 0) {
-      ruleGrid.toolbar.disable('w2ui-add')
-    } else {
+    ruleGrid.toolbar.disable('w2ui-add')
+    if (questID != 0) {
       await ruleGrid.reload()
-      ruleGrid.toolbar.enable('w2ui-add')
+      // a quest with steps has no rules of its own
+      if (questID != stepGrid.routeData.id || stepGrid.records.length == 0) {
+        ruleGrid.toolbar.enable('w2ui-add')
+      }
     }
   }
 
@@ -333,6 +323,7 @@ export function createQuestLayout() {
       clearQuestGrid()
     } else {
       questGrid.routeData.id = selection[0]
+      clearStepGrid()
       await questGrid.reload()
       questGrid.toolbar.enable('w2ui-add')
     }
@@ -340,11 +331,17 @@ export function createQuestLayout() {
 
   return new w2layout({
     name: 'questLayout',
+    padding: 5,
     panels: [
       { type: 'left', size: '350px', resizable: true, html: npcListGrid },
-      { type: 'main', size: '100%', html: subLayout },
+      { type: 'main', html: subLayout },
+      { type: 'right', size: '25%', resizable: true },
     ],
-    onRender: function() { clearQuestGrid() },
+    onRender: async function(event) {
+      clearQuestGrid()
+      await event.complete
+      event.owner.load('right', '/admin/pages/quests.html')
+    },
     onDestroy: function() {
       npcListGrid.destroy()
       subLayout.destroy()
@@ -535,7 +532,7 @@ function openQuestRulePopup(event) {
     name: 'questRuleForm',
     url: '/api/v1/quest/:id/rule/form',
     routeData: { id: event.owner.routeData.id },
-    record: record,
+    record: record ?? { amount: 1 },
     fields: [
       {
         field: 'id',
@@ -565,7 +562,7 @@ function openQuestRulePopup(event) {
         required: true,
         html: {
           label: 'Amount',
-          attr: 'size="10" placeholder="1"',
+          attr: 'size="10"',
           span: 6,
           column: 0,
         },

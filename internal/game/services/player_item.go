@@ -15,12 +15,14 @@ func (s *Service) GetInventoryObjects(ctx context.Context, platform gsf.Platform
 	const op = "game.Service.GetInventoryObjects"
 
 	type row struct {
+		id         int
 		itemID     int
 		playerItem types.PlayerItem
 	}
 	itemRows, err := w2db.SelectContext(ctx, s.store.DB(), w2db.SelectOptions[row]{
 		Query: `
 			select
+				pi.id,
 				pi.item_id,
 				pi.gsfoid as player_item_gsfoid,
 				pl.gsfoid as player_gsfoid,
@@ -33,11 +35,37 @@ func (s *Service) GetInventoryObjects(ctx context.Context, platform gsf.Platform
 		Args: []any{playerOID},
 		Scan: func(rows *sql.Rows, r *row) error {
 			return rows.Scan(
+				&r.id,
 				&r.itemID,
 				&r.playerItem.OID,
 				&r.playerItem.PlayerOID,
 				&r.playerItem.Quantity,
 			)
+		},
+	})
+	if err != nil {
+		return nil, wrap.IfErr(op, err)
+	}
+
+	// Only the house upgrades are sent, the client fails to sell an item with other attached items it has not built.
+	type upgradeRow struct {
+		houseID int
+		itemID  int
+		item    types.PlayerItem
+	}
+	upgrades, err := w2db.SelectContext(ctx, s.store.DB(), w2db.SelectOptions[upgradeRow]{
+		Query: `
+			select c.parent_player_item_id, c.item_id, c.gsfoid, c.quantity, coalesce(c.ordinal, 0)
+			from player_item as c
+			join item as i on i.id = c.item_id
+			join player_item as p on p.id = c.parent_player_item_id
+			join player as pl on pl.id = p.player_id
+			where pl.gsfoid = ? and p.player_maze_id is null and i.house_item_id = p.item_id
+			order by c.id;
+		`,
+		Args: []any{playerOID},
+		Scan: func(rows *sql.Rows, r *upgradeRow) error {
+			return rows.Scan(&r.houseID, &r.itemID, &r.item.OID, &r.item.Quantity, &r.item.Ordinal)
 		},
 	})
 	if err != nil {
@@ -52,6 +80,20 @@ func (s *Service) GetInventoryObjects(ctx context.Context, platform gsf.Platform
 		}
 		playerItem := r.playerItem
 		playerItem.Item = item
+		for _, u := range upgrades {
+			if u.houseID != r.id {
+				continue
+			}
+			upgradeItem, err := s.GetItem(ctx, platform, u.itemID)
+			if err != nil {
+				return nil, wrap.IfErr(op, err)
+			}
+			upgrade := u.item
+			upgrade.Item = upgradeItem
+			upgrade.PlayerOID = playerOID
+			upgrade.ParentPIOOID = &playerItem.OID
+			playerItem.AttachedItems = append(playerItem.AttachedItems, upgrade)
+		}
 		playerItems = append(playerItems, playerItem)
 	}
 

@@ -11,6 +11,7 @@ export function createItemLayout() {
     },
     recid: 'id',
     recordHeight: 28,
+    disableCVS: true,
     show: {
       header: true,
       footer: true,
@@ -49,7 +50,7 @@ export function createItemLayout() {
       {
         field: 'container',
         text: 'Asset Container',
-        size: '200px',
+        size: '300px',
         render: 'dropdown-tooltip',
         sortable: true,
         searchable: 'text',
@@ -77,7 +78,7 @@ export function createItemLayout() {
       {
         field: 'interior_container',
         text: 'Interior Container',
-        size: '150px',
+        size: '300px',
         render: 'dropdown-tooltip',
         hidden: true,
       },
@@ -94,36 +95,6 @@ export function createItemLayout() {
         size: '60px',
         render: 'int',
         hidden: true,
-      },
-      {
-        field: 'has_win_3d',
-        text: 'Win 3D',
-        size: '60px',
-        render: 'toggle',
-      },
-      {
-        field: 'has_osx_3d',
-        text: 'OSX 3D',
-        size: '60px',
-        render: 'toggle',
-      },
-      {
-        field: 'has_text',
-        text: 'Text',
-        size: '60px',
-        render: 'toggle',
-      },
-      {
-        field: 'has_inventory_icon',
-        text: 'Inv. Ico',
-        size: '70px',
-        render: 'toggle',
-      },
-      {
-        field: 'has_shop_icon',
-        text: 'Shop Ico',
-        size: '70px',
-        render: 'toggle',
       },
     ],
     defaultOperator: {
@@ -157,7 +128,7 @@ function openItemPopup(event) {
   const record = event.owner.get(event.detail.recid)
   const isEditMode = record != null
   const form = new w2form({
-    name: `itemForm`,
+    name: 'itemForm',
     url: '/api/v1/item/form',
     record: record,
     fields: [
@@ -172,6 +143,17 @@ function openItemPopup(event) {
         },
       },
       {
+        field: 'name',
+        type: 'text',
+        required: true,
+        html: {
+          label: 'Item Name',
+          attr: 'style="width:100%;"',
+          span: 6,
+          column: 0,
+        },
+      },
+      {
         field: 'container',
         type: 'list',
         required: true,
@@ -179,17 +161,6 @@ function openItemPopup(event) {
         html: {
           label: 'Asset Container',
           attr: 'style="width:100%;" placeholder="Type to search..."',
-          span: 6,
-          column: 0,
-        },
-      },
-      {
-        field: 'name',
-        type: 'text',
-        required: true,
-        html: {
-          label: 'Item Name',
-          attr: 'style="width:100%;"',
           span: 6,
           column: 0,
         },

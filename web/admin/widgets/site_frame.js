@@ -11,6 +11,7 @@ export function createSiteFrameLayout() {
     },
     recid: 'id',
     recordHeight: 28,
+    disableCVS: true,
     show: {
       header: true,
       footer: true,
@@ -28,13 +29,14 @@ export function createSiteFrameLayout() {
         field: 'id',
         text: 'ID',
         size: '60px',
+        hidden: true,
         sortable: true,
         searchable: 'int',
       },
       {
         field: 'container',
         text: 'Asset Container',
-        size: '200px',
+        size: '300px',
         render: 'dropdown-tooltip',
         sortable: true,
         searchable: 'text',
@@ -52,7 +54,7 @@ export function createSiteFrameLayout() {
       'text': 'contains',
     },
     sortData: [
-      { field: 'id', direction: 'asc' },
+      { field: 'container', direction: 'asc' },
     ],
     onAdd: function(event) { openSiteFramePopup(event) },
     onEdit: function(event) { openSiteFramePopup(event) },
@@ -131,7 +133,7 @@ function openSiteFramePopup(event) {
   w2popup.open({
     title: isEditMode ? 'Edit Site Frame' : 'New Site Frame',
     body: '<div id="popup-form" style="width: 100%; height: 100%;"></div>',
-    width: 600, height: 270, showMax: false, resizable: false,
+    width: 600, height: 260, showMax: false, resizable: false,
   })
     .then(() => form.render('#popup-form'))
     .close(() => form.destroy())

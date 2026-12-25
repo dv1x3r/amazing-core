@@ -7,6 +7,7 @@ import (
 	"github.com/dv1x3r/amazing-core/internal/lib/wrap"
 	"github.com/dv1x3r/amazing-core/internal/network/gsf/types"
 	"github.com/dv1x3r/amazing-core/internal/network/gsf/types/oidtype"
+	"github.com/dv1x3r/amazing-core/internal/network/gsf/types/queststate"
 	"github.com/dv1x3r/w2go/w2"
 	"github.com/dv1x3r/w2go/w2db"
 
@@ -75,6 +76,7 @@ func (s *Service) CreatePlayerQuest(ctx context.Context, req w2.SaveFormRequest[
 			"player_id":      playerID,
 			"quest_id":       req.Record.Quest.ID,
 			"quest_state_id": req.Record.State.ID,
+			"completed_at":   sqlbuilder.Buildf("(case when %v = %v then unixepoch() end)", req.Record.State.ID, queststate.CLOSED),
 		},
 	})
 	return id, wrap.IfErr(op, err)
@@ -88,6 +90,7 @@ func (s *Service) UpdatePlayerQuest(ctx context.Context, req w2.SaveFormRequest[
 			"gsfoid":         oidOrNext(req.Record.OID, "player_quest", oidtype.PLAYER_QUEST),
 			"quest_id":       req.Record.Quest.ID,
 			"quest_state_id": req.Record.State.ID,
+			"completed_at":   sqlbuilder.Buildf("(case when %v = %v then coalesce(completed_at, unixepoch()) end)", req.Record.State.ID, queststate.CLOSED),
 		},
 		Where: map[string]any{
 			"id": req.Record.ID,

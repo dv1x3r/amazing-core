@@ -118,7 +118,7 @@ func (s *Service) GetPlayerDetailsForm(ctx context.Context, req w2.GetFormReques
 		},
 	})
 	if errors.Is(err, sql.ErrNoRows) {
-		return res, wrap.IfErr(op, ErrPlayerNotFound)
+		return res, ErrPlayerNotFound
 	}
 	return res, wrap.IfErr(op, err)
 }

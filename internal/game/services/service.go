@@ -1,19 +1,11 @@
 package services
 
-import (
-	"log/slog"
-
-	"github.com/dv1x3r/amazing-core/internal/lib/db"
-)
+import "github.com/dv1x3r/amazing-core/internal/lib/db"
 
 type Service struct {
-	logger *slog.Logger
-	store  db.Store
+	store db.Store
 }
 
-func NewService(logger *slog.Logger, store db.Store) *Service {
-	return &Service{
-		logger: logger,
-		store:  store,
-	}
+func NewService(store db.Store) *Service {
+	return &Service{store: store}
 }

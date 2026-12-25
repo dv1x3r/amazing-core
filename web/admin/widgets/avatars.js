@@ -11,6 +11,7 @@ export function createAvatarLayout() {
     },
     recid: 'id',
     recordHeight: 28,
+    disableCVS: true,
     show: {
       header: true,
       footer: true,
@@ -49,46 +50,10 @@ export function createAvatarLayout() {
       {
         field: 'container',
         text: 'Asset Container',
-        size: '200px',
+        size: '300px',
         render: 'dropdown-tooltip',
         sortable: true,
         searchable: 'text',
-      },
-      {
-        field: 'has_win_3d',
-        text: 'Win 3D',
-        size: '60px',
-        render: 'toggle',
-      },
-      {
-        field: 'has_osx_3d',
-        text: 'OSX 3D',
-        size: '60px',
-        render: 'toggle',
-      },
-      {
-        field: 'has_property',
-        text: 'Property',
-        size: '70px',
-        render: 'toggle',
-      },
-      {
-        field: 'has_emotes',
-        text: 'Emotes',
-        size: '60px',
-        render: 'toggle',
-      },
-      {
-        field: 'has_icon',
-        text: 'Icon',
-        size: '60px',
-        render: 'toggle',
-      },
-      {
-        field: 'has_profile',
-        text: 'Profile',
-        size: '60px',
-        render: 'toggle',
       },
     ],
     defaultOperator: {
@@ -137,6 +102,17 @@ function openAvatarPopup(event) {
         },
       },
       {
+        field: 'name',
+        type: 'text',
+        required: true,
+        html: {
+          label: 'Avatar Name',
+          attr: 'style="width:100%;"',
+          span: 6,
+          column: 0,
+        },
+      },
+      {
         field: 'container',
         type: 'list',
         required: true,
@@ -144,17 +120,6 @@ function openAvatarPopup(event) {
         html: {
           label: 'Asset Container',
           attr: 'style="width:100%;" placeholder="Type to search..."',
-          span: 6,
-          column: 0,
-        },
-      },
-      {
-        field: 'name',
-        type: 'text',
-        required: true,
-        html: {
-          label: 'Avatar Name',
-          attr: 'style="width:100%;"',
           span: 6,
           column: 0,
         },
@@ -174,7 +139,7 @@ function openAvatarPopup(event) {
   w2popup.open({
     title: isEditMode ? 'Edit Avatar' : 'New Avatar',
     body: '<div id="popup-form" style="width: 100%; height: 100%;"></div>',
-    width: 600, height: 270, showMax: false, resizable: false,
+    width: 600, height: 260, showMax: false, resizable: false,
   })
     .then(() => form.render('#popup-form'))
     .close(() => form.destroy())

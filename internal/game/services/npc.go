@@ -24,6 +24,26 @@ func (s *Service) IsNPC(ctx context.Context, oid types.OID) (bool, error) {
 	return exists, wrap.IfErr(op, err)
 }
 
+// HasNPCStore reports whether the NPC sells items and has the store phrases (LocalizedText),
+// the client breaks the store window without them.
+func (s *Service) HasNPCStore(ctx context.Context, npcOID types.OID) (bool, error) {
+	const op = "game.Service.HasNPCStore"
+	var exists bool
+	err := s.store.DB().QueryRowContext(ctx, `
+			select exists (
+				select 1
+				from npc as n
+				join asset_container as ac on ac.id = n.container_id
+				join asset_container_assetmap as am on am.container_id = ac.id
+				join asset as a on a.id = am.win_asset_id
+				join asset_type as t on t.id = a.asset_type_id
+				where ac.gsfoid = ? and t.name = 'LocalizedText'
+					and exists (select 1 from npc_store_item as si where si.npc_id = n.id)
+			);
+		`, npcOID).Scan(&exists)
+	return exists, wrap.IfErr(op, err)
+}
+
 // GetZoneNPCs returns the NPCs placed in the zone.
 // The client reads only zoneId, locked and the asset map, relationships come from GET_NPC_RELATIONSHIPS.
 func (s *Service) GetZoneNPCs(ctx context.Context, platform gsf.Platform, zoneOID types.OID) ([]types.NPC, error) {
@@ -45,7 +65,9 @@ func (s *Service) GetZoneNPCs(ctx context.Context, platform gsf.Platform, zoneOI
 			order by n.id;
 		`,
 		Args: []any{zoneOID},
-		Scan: func(rows *sql.Rows, r *row) error { return rows.Scan(&r.containerID, &r.locked) },
+		Scan: func(rows *sql.Rows, r *row) error {
+			return rows.Scan(&r.containerID, &r.locked)
+		},
 	})
 	if err != nil {
 		return nil, wrap.IfErr(op, err)
@@ -85,7 +107,9 @@ func (s *Service) GetNPCsWithQuestOffer(ctx context.Context, platform gsf.Platfo
 			join asset_container as zc on zc.id = z.container_id
 			order by n.id;
 		`,
-		Scan: func(rows *sql.Rows, r *row) error { return rows.Scan(&r.containerID, &r.npcOID, &r.zoneOID, &r.locked) },
+		Scan: func(rows *sql.Rows, r *row) error {
+			return rows.Scan(&r.containerID, &r.npcOID, &r.zoneOID, &r.locked)
+		},
 	})
 	if err != nil {
 		return nil, wrap.IfErr(op, err)

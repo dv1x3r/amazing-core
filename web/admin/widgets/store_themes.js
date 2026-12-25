@@ -11,6 +11,7 @@ export function createStoreThemeLayout() {
     },
     recid: 'id',
     recordHeight: 28,
+    disableCVS: true,
     show: {
       header: true,
       footer: true,
@@ -41,7 +42,7 @@ export function createStoreThemeLayout() {
       {
         field: 'container',
         text: 'Asset Container',
-        size: '250px',
+        size: '300px',
         render: 'dropdown-tooltip',
         sortable: true,
         searchable: 'text',

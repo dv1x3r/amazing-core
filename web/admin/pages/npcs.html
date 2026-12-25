@@ -26,8 +26,11 @@
       Optional assets:
       <code>Localized_Data</code> is the JSON with the name label, <code>FacePlayer</code>, <code>AllowTasks</code>,
       <code>Size</code> and <code>ScreenOffset</code>.
-      <code>LocalizedText</code>, <code>Config_Text</code> and <code>Images</code> are used by NPC stores,
+      <code>LocalizedText</code> has the store phrases of the NPC.
+      <code>Config_Text</code> and <code>Images</code> are the store skin.
       <code>Intro_Unity3D</code> is spawned with the NPC while Spring Bay is locked.
+      <br>
+      <code>NPC_&lt;Name&gt;.png</code> in <code>Images</code> is the portrait for the quest windows, the client looks it up by this name.
     </p>
   </section>
 
@@ -40,6 +43,16 @@
       and are shown only in the player's own yard, and only when unlocked.
       <br>
       <b>Locked</b>: a locked NPC shows the members-only icon and offers no quests.
+    </p>
+  </section>
+
+  <section>
+    <h3>Store Items</h3>
+    <p>
+      The items the selected NPC sells. House upgrades are sold only by the house, an NPC store skips them.
+      <br>
+      An NPC has a store only with at least one item and a <code>LocalizedText</code> asset,
+      the client breaks the store window without the phrases.
     </p>
   </section>
 

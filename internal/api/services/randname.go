@@ -50,7 +50,7 @@ func (s *Service) CreateRandomName(ctx context.Context, req w2.SaveFormRequest[R
 		},
 	})
 	if s.store.IsErrConstraintUnique(err) {
-		return 0, wrap.IfErr(op, ErrNameExists)
+		return 0, ErrNameExists
 	}
 	return id, wrap.IfErr(op, err)
 }
@@ -68,7 +68,7 @@ func (s *Service) UpdateRandomName(ctx context.Context, req w2.SaveFormRequest[R
 		},
 	})
 	if s.store.IsErrConstraintUnique(err) {
-		return wrap.IfErr(op, ErrNameExists)
+		return ErrNameExists
 	}
 	return wrap.IfErr(op, err)
 }

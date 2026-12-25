@@ -12,14 +12,12 @@ import (
 
 // World tracks the players in the world by location and notifies them about each other.
 // The session owns its Player, World guards the Player fields.
+// The notifies are queued under the lock, so every client gets them in the order of the changes.
 type World struct {
 	mu sync.Mutex
 
 	// livePlayers are the players with a SYNC connection by OID.
 	livePlayers map[int64]*Player
-
-	// playersByLocation are the live players that entered a location, by location OID, then by player OID.
-	playersByLocation map[int64]map[int64]*Player
 
 	// lastDetailVersion makes every player details version unique,
 	// so the clients reload the details after any change or a new session.
@@ -28,10 +26,7 @@ type World struct {
 
 // NewWorld creates an empty world.
 func NewWorld() *World {
-	return &World{
-		livePlayers:       map[int64]*Player{},
-		playersByLocation: map[int64]map[int64]*Player{},
-	}
+	return &World{livePlayers: map[int64]*Player{}}
 }
 
 // NewPlayer creates the player of a new session.
@@ -45,211 +40,165 @@ func (w *World) NewPlayer(playerOID types.OID) *Player {
 // Join puts the player into the world on its SYNC connection.
 // The player gets into a location on ENTER_BUILDING, a SYNC reconnect returns it to its location.
 func (w *World) Join(player *Player, syncConn *gsf.Conn) {
-	w.send(func() []outboundNotify {
-		// Already joined on this connection.
-		if player.syncConn == syncConn {
-			return nil
-		}
+	w.mu.Lock()
+	defer w.mu.Unlock()
 
-		// Remove the player that had this connection, the player from its old connection,
-		// and the player of an older session with the same OID.
-		outbound := w.removeLivePlayer(w.playerOn(syncConn))
-		outbound = append(outbound, w.removeLivePlayer(player)...)
-		if old := w.livePlayers[player.OID.Int64()]; old != nil {
-			outbound = append(outbound, w.removeLivePlayer(old)...)
-		}
+	// Already joined on this connection.
+	if player.syncConn == syncConn {
+		return
+	}
 
-		player.syncConn = syncConn
-		w.livePlayers[player.OID.Int64()] = player
-		if player.location != noLocation {
-			outbound = append(outbound, w.enterLocation(player)...)
-		}
-		return outbound
-	})
+	// Remove the player that had this connection, the player from its old connection,
+	// and the player of an older session with the same OID.
+	w.removeLivePlayer(w.playerOn(syncConn))
+	w.removeLivePlayer(player)
+	w.removeLivePlayer(w.livePlayers[player.OID.Int64()])
+
+	player.syncConn = syncConn
+	w.livePlayers[player.OID.Int64()] = player
+	w.enterLocation(player)
 }
 
 // Disconnect removes the player of the closed SYNC connection from the world.
 // It looks the player up by the connection, the session can be gone after another LOGIN.
 func (w *World) Disconnect(syncConn *gsf.Conn) {
-	w.send(func() []outboundNotify {
-		return w.removeLivePlayer(w.playerOn(syncConn))
-	})
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.removeLivePlayer(w.playerOn(syncConn))
 }
 
 // AppearanceChanged bumps the details version and tells nearby players to reload them.
 func (w *World) AppearanceChanged(player *Player) {
-	w.send(func() []outboundNotify {
-		w.lastDetailVersion++
-		player.detailVersion = w.lastDetailVersion
-		if player.syncConn == nil {
-			return nil
-		}
-		return w.broadcast(player.location, player, clientmessagetype.CHANGE_OBJECT, player.changeObjectNotify())
-	})
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.lastDetailVersion++
+	player.detailVersion = w.lastDetailVersion
+	if player.syncConn != nil {
+		w.broadcast(player.location, player, clientmessagetype.CHANGE_OBJECT, player.changeObjectNotify())
+	}
 }
 
 // Leave takes the player out of its location when it travels (INIT_LOCATION), nearby players remove it.
 func (w *World) Leave(player *Player) {
-	w.send(func() []outboundNotify {
-		outbound := w.leaveLocation(player)
-		player.location = noLocation
-		return outbound
-	})
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.leaveLocation(player)
+	player.location = noLocation
 }
 
 // Enter puts the player into the loaded location at its spawn point (ENTER_BUILDING).
 // The client clears its players right before ENTER_BUILDING, so it gets ADD_PLAYER of everyone there again.
 func (w *World) Enter(player *Player, locationOID types.OID, pos types.Position, qth types.QTH) {
-	w.send(func() []outboundNotify {
-		outbound := w.leaveLocation(player)
-		player.location = locationOID.Int64()
-		player.pos = []types.Position{pos}
-		player.qth = qth
-		if player.syncConn == nil {
-			return outbound
-		}
-		return append(outbound, w.enterLocation(player)...)
-	})
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.leaveLocation(player)
+	player.location = locationOID.Int64()
+	player.pos = []types.Position{pos}
+	player.qth = qth
+	w.enterLocation(player)
 }
 
 // Move saves the player position and sends it to nearby players.
 func (w *World) Move(player *Player, move *notify.Move) {
-	w.send(func() []outboundNotify {
-		if player.syncConn == nil {
-			return nil
-		}
-		player.pos = move.Pos
-		player.qth = move.QTH
-		player.secondQTH = move.SecondQTH
-		player.seq = move.Seq
-		return w.broadcast(player.location, player, clientmessagetype.MOVE_PLAYER, player.playerMoveNotify())
-	})
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if player.syncConn == nil {
+		return
+	}
+	player.pos = move.Pos
+	player.qth = move.QTH
+	player.secondQTH = move.SecondQTH
+	player.seq = move.Seq
+	w.broadcast(player.location, player, clientmessagetype.MOVE_PLAYER, player.playerMoveNotify())
 }
 
 // Action sends a player action to nearby players.
 // throttled is true when the action is dropped as a repeat.
 func (w *World) Action(player *Player, action *notify.Action) (throttled bool) {
-	w.send(func() []outboundNotify {
-		if player.syncConn == nil {
-			return nil
-		}
-		if player.throttlesItemAnimate(action, time.Now()) {
-			throttled = true
-			return nil
-		}
-		relayed := types.PlayerActionNotify{
-			POID:       player.OID,
-			ActionOID:  action.ActionOID,
-			TargetOID:  action.TargetOID,
-			SourceOID:  action.SourceOID,
-			ActionType: action.ActionType,
-			Parameters: action.Parameters,
-			Pos:        action.Pos,
-			QTH:        action.QTH,
-			IsState:    action.IsState,
-			ClearState: action.ClearState,
-			StateIndex: action.StateIndex,
-		}
-		player.setState(relayed)
-		return w.broadcast(player.location, player, clientmessagetype.ACTION, &relayed)
-	})
-	return throttled
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if player.syncConn == nil {
+		return false
+	}
+	if player.throttlesItemAnimate(action, time.Now()) {
+		return true
+	}
+	relayed := types.PlayerActionNotify{
+		POID:       player.OID,
+		ActionOID:  action.ActionOID,
+		TargetOID:  action.TargetOID,
+		SourceOID:  action.SourceOID,
+		ActionType: action.ActionType,
+		Parameters: action.Parameters,
+		Pos:        action.Pos,
+		QTH:        action.QTH,
+		IsState:    action.IsState,
+		ClearState: action.ClearState,
+		StateIndex: action.StateIndex,
+	}
+	player.setState(relayed)
+	w.broadcast(player.location, player, clientmessagetype.ACTION, &relayed)
+	return false
 }
 
 // Chat sends a chat message to everyone in the sender's location, the sender too.
 func (w *World) Chat(sender *Player, chat *notify.Chat) {
-	w.send(func() []outboundNotify {
-		if sender.syncConn == nil {
-			return nil
-		}
-		return w.broadcast(sender.location, nil, clientmessagetype.CHAT, chat)
-	})
-}
-
-// KeepAlive sends the empty interest list to every live player, so an idle SYNC connection gets data:
-// the client closes it after 60 seconds without data (GSFSocketBase.SocketReceiveTimeout) and logs in again.
-func (w *World) KeepAlive() {
-	w.send(func() []outboundNotify {
-		outbound := make([]outboundNotify, 0, len(w.livePlayers))
-		for _, player := range w.livePlayers {
-			outbound = append(outbound, newOutboundNotify(player.syncConn, clientmessagetype.INT_LIST, &notify.InterestList{}))
-		}
-		return outbound
-	})
-}
-
-// send builds the notifies under the lock and sends them after unlocking it.
-func (w *World) send(build func() []outboundNotify) {
 	w.mu.Lock()
-	notifies := build()
-	w.mu.Unlock()
-	sendAll(notifies)
+	defer w.mu.Unlock()
+	if sender.syncConn != nil {
+		w.broadcast(sender.location, nil, clientmessagetype.CHAT, chat)
+	}
 }
 
-// broadcast builds the notify for every player in the location except one.
-func (w *World) broadcast(location int64, except *Player, msgType clientmessagetype.ClientMessageType, body gsf.Serializable) []outboundNotify {
-	players := w.playersInLocation(location, except)
-	outbound := make([]outboundNotify, 0, len(players))
-	for _, recipient := range players {
-		outbound = append(outbound, newOutboundNotify(recipient.syncConn, msgType, body))
+// broadcast sends the notify to every player in the location except one.
+func (w *World) broadcast(location int64, except *Player, msgType clientmessagetype.ClientMessageType, body gsf.Serializable) {
+	for _, recipient := range w.playersInLocation(location, except) {
+		recipient.syncConn.SendNotify(msgType, body)
 	}
-	return outbound
 }
 
-// enterLocation puts a live player into its location and sends ADD_PLAYER both ways.
-func (w *World) enterLocation(player *Player) []outboundNotify {
-	existing := w.playersInLocation(player.location, player)
-	if w.playersByLocation[player.location] == nil {
-		w.playersByLocation[player.location] = map[int64]*Player{}
+// enterLocation sends ADD_PLAYER both ways between a live player and the players of its location.
+func (w *World) enterLocation(player *Player) {
+	if player.syncConn == nil {
+		return
 	}
-	w.playersByLocation[player.location][player.OID.Int64()] = player
 	addNotify := player.addPlayerNotify()
-	var outbound []outboundNotify
-	for _, other := range existing {
-		outbound = append(outbound,
-			newOutboundNotify(player.syncConn, clientmessagetype.ADD_PLAYER, other.addPlayerNotify()),
-			newOutboundNotify(other.syncConn, clientmessagetype.ADD_PLAYER, addNotify),
-		)
+	for _, other := range w.playersInLocation(player.location, player) {
+		player.syncConn.SendNotify(clientmessagetype.ADD_PLAYER, other.addPlayerNotify())
+		other.syncConn.SendNotify(clientmessagetype.ADD_PLAYER, addNotify)
 	}
-	return outbound
 }
 
-// leaveLocation takes a live player out of its location and tells nearby players to remove it.
-func (w *World) leaveLocation(player *Player) []outboundNotify {
-	if player.syncConn == nil || player.location == noLocation {
-		return nil
+// leaveLocation tells the players nearby to remove a live player, the caller then changes its location.
+func (w *World) leaveLocation(player *Player) {
+	if player.syncConn != nil {
+		w.broadcast(player.location, player, clientmessagetype.REMOVE_PLAYER, player.removePlayerNotify())
 	}
-	outbound := w.broadcast(player.location, player, clientmessagetype.REMOVE_PLAYER, player.removePlayerNotify())
-	players := w.playersByLocation[player.location]
-	delete(players, player.OID.Int64())
-	if len(players) == 0 {
-		delete(w.playersByLocation, player.location)
-	}
-	return outbound
 }
 
 // removeLivePlayer removes the player from the world and tells nearby players.
 // The player keeps its state and can join again.
-func (w *World) removeLivePlayer(player *Player) []outboundNotify {
+func (w *World) removeLivePlayer(player *Player) {
 	if player == nil || player.syncConn == nil {
-		return nil
+		return
 	}
-	outbound := w.leaveLocation(player)
+	w.leaveLocation(player)
 	delete(w.livePlayers, player.OID.Int64())
 	player.syncConn = nil
-	return outbound
 }
 
-// playersInLocation returns the players in the location except one.
+// playersInLocation returns the live players in the location except one, nobody while it is noLocation.
 func (w *World) playersInLocation(location int64, except *Player) []*Player {
-	players := w.playersByLocation[location]
-	result := make([]*Player, 0, len(players))
-	for _, player := range players {
-		if player != except {
-			result = append(result, player)
+	if location == noLocation {
+		return nil
+	}
+	var players []*Player
+	for _, player := range w.livePlayers {
+		if player.location == location && player != except {
+			players = append(players, player)
 		}
 	}
-	return result
+	return players
 }
 
 // playerOn returns the live player on the SYNC connection, or nil.

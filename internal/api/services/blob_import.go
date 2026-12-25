@@ -13,6 +13,7 @@ import (
 	"github.com/dv1x3r/amazing-core/internal/lib/wrap"
 	"github.com/dv1x3r/amazing-core/internal/network/gsf/types"
 	"github.com/dv1x3r/amazing-core/tools"
+	"github.com/dv1x3r/w2go/w2db"
 )
 
 type ImportResult struct {
@@ -41,16 +42,13 @@ func (s *Service) ImportFromFolder(ctx context.Context, options ImportOptions) (
 		cacheScript = script
 	}
 
-	tx, err := s.store.DB().BeginTx(ctx, nil)
-	if err != nil {
-		return nil, wrap.IfErr(op, err)
-	}
-	defer tx.Rollback()
+	s.importMu.Lock()
+	defer s.importMu.Unlock()
 
 	// some old game cache files do not have CDNID (OID) in their names
 	// because of that I decided to use custom OID range for this kind of files
 	// it starts with class-0 type-0 server-1 number-1
-	nextGeneratedOID, err := getNextGeneratedOID(ctx, tx)
+	nextGeneratedOID, err := s.getNextGeneratedOID(ctx)
 	if err != nil {
 		return nil, wrap.IfErr(op, err)
 	}
@@ -92,7 +90,8 @@ func (s *Service) ImportFromFolder(ctx context.Context, options ImportOptions) (
 		hashBytes := sha1.Sum(data)
 		hashString := hex.EncodeToString(hashBytes[:])
 
-		inserted, err := insertIntoDB(ctx, tx, cdnid, data, hashString)
+		// No transaction around the import, it would block the writes of the game.
+		inserted, err := s.insertIntoDB(ctx, cdnid, data, hashString)
 		if err != nil {
 			return fmt.Errorf("cdnid: %s, path: %s, err: %w", cdnid, path, err)
 		}
@@ -118,10 +117,6 @@ func (s *Service) ImportFromFolder(ctx context.Context, options ImportOptions) (
 		return nil
 	})
 	if err != nil {
-		return nil, wrap.IfErr(op, err)
-	}
-
-	if err = tx.Commit(); err != nil {
 		return nil, wrap.IfErr(op, err)
 	}
 
@@ -173,17 +168,34 @@ func cdnidFromFileName(fileName string) string {
 	return fileName[:len(fileName)-len(ext)]
 }
 
-func getNextGeneratedOID(ctx context.Context, tx *sql.Tx) (int64, error) {
+// getNextGeneratedOID checks both tables, the imported files are not in asset before the assets import.
+func (s *Service) getNextGeneratedOID(ctx context.Context) (int64, error) {
 	var lastGeneratedOID int64
-	row := tx.QueryRowContext(ctx, "select coalesce(max(gsfoid), 1099511627777) as last from asset where (gsfoid >> 40) & 0xFF = 1;")
+	row := s.store.DB().QueryRowContext(ctx, "select coalesce(max(gsfoid), 1099511627777) as last from asset where (gsfoid >> 40) & 0xFF = 1;")
 	if err := row.Scan(&lastGeneratedOID); err != nil {
 		return 0, err
 	}
+
+	cdnids, err := w2db.SelectContext(ctx, s.store.DB(), w2db.SelectOptions[string]{
+		Query: "select cdnid from blob.asset_file;",
+		Scan: func(rows *sql.Rows, cdnid *string) error {
+			return rows.Scan(cdnid)
+		},
+	})
+	if err != nil {
+		return 0, err
+	}
+	for _, cdnid := range cdnids {
+		if oid, err := types.OIDFromCDNID(cdnid); err == nil && oid.Server == 1 {
+			lastGeneratedOID = max(lastGeneratedOID, oid.Int64())
+		}
+	}
+
 	return lastGeneratedOID + 1, nil
 }
 
-func insertIntoDB(ctx context.Context, tx *sql.Tx, cdnid string, blob []byte, hash string) (inserted bool, err error) {
-	res, err := tx.ExecContext(ctx, "insert or ignore into blob.asset_file (cdnid, blob, hash) values (?, ?, ?);", cdnid, blob, hash)
+func (s *Service) insertIntoDB(ctx context.Context, cdnid string, blob []byte, hash string) (inserted bool, err error) {
+	res, err := s.store.DB().ExecContext(ctx, "insert or ignore into blob.asset_file (cdnid, blob, hash) values (?, ?, ?);", cdnid, blob, hash)
 	if err != nil {
 		return false, err
 	}

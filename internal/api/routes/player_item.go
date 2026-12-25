@@ -26,22 +26,6 @@ func (h *Handler) GetPlayerItemGrid(w http.ResponseWriter, r *http.Request) erro
 	return res.Write(w)
 }
 
-func (h *Handler) GetPlayerItemDropdown(w http.ResponseWriter, r *http.Request) error {
-	id, err := strconv.Atoi(r.PathValue("id"))
-	if err != nil {
-		return wrap.WithHTTPStatus(err, http.StatusBadRequest)
-	}
-	req, err := w2.ParseGetDropdownRequest(r.URL.Query().Get("request"))
-	if err != nil {
-		return wrap.WithHTTPStatus(err, http.StatusBadRequest)
-	}
-	res, err := h.svc.GetPlayerItemsDropdown(r.Context(), req, id)
-	if err != nil {
-		return err
-	}
-	return res.Write(w)
-}
-
 func (h *Handler) PostPlayerItemForm(w http.ResponseWriter, r *http.Request) error {
 	id, err := strconv.Atoi(r.PathValue("id"))
 	if err != nil {

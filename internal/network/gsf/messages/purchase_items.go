@@ -38,13 +38,31 @@ type PurchaseItemsResponse struct {
 
 func (res *PurchaseItemsResponse) Serialize(writer gsf.ProtocolWriter) {
 	writer.WriteInt32(res.PurchaseResponse)
-	gsf.WriteSlice(writer, res.ReturnedPlayerItems, func(value types.PlayerItem) { writer.WriteObject(&value) })
-	gsf.WriteSlice(writer, res.PurchasedPlayerItems, func(value types.PlayerItem) { writer.WriteObject(&value) })
-	gsf.WriteSlice(writer, res.ReturnedPlayerBuildObjects, func(value types.PlayerBuildObject) { writer.WriteObject(&value) })
-	gsf.WriteSlice(writer, res.PurchasedPlayerBuildObjects, func(value types.PlayerBuildObject) { writer.WriteObject(&value) })
-	gsf.WriteSlice(writer, res.PurchasedPlayerMazes, func(value types.PlayerMaze) { writer.WriteObject(&value) })
-	gsf.WriteSlice(writer, res.PurchasedPlayerAvatars, func(value types.PlayerAvatar) { writer.WriteObject(&value) })
-	gsf.WriteSlice(writer, res.ReturnedPlayerAvatars, func(value types.PlayerAvatar) { writer.WriteObject(&value) })
-	gsf.WriteSlice(writer, res.ProcessedStoreItems, func(value types.StoreItem) { writer.WriteObject(&value) })
-	gsf.WriteSlice(writer, res.AvatarAdoptionItems, func(value types.PlayerItem) { writer.WriteObject(&value) })
+	gsf.WriteSlice(writer, res.ReturnedPlayerItems, func(value types.PlayerItem) {
+		writer.WriteObject(&value)
+	})
+	gsf.WriteSlice(writer, res.PurchasedPlayerItems, func(value types.PlayerItem) {
+		writer.WriteObject(&value)
+	})
+	gsf.WriteSlice(writer, res.ReturnedPlayerBuildObjects, func(value types.PlayerBuildObject) {
+		writer.WriteObject(&value)
+	})
+	gsf.WriteSlice(writer, res.PurchasedPlayerBuildObjects, func(value types.PlayerBuildObject) {
+		writer.WriteObject(&value)
+	})
+	gsf.WriteSlice(writer, res.PurchasedPlayerMazes, func(value types.PlayerMaze) {
+		writer.WriteObject(&value)
+	})
+	gsf.WriteSlice(writer, res.PurchasedPlayerAvatars, func(value types.PlayerAvatar) {
+		writer.WriteObject(&value)
+	})
+	gsf.WriteSlice(writer, res.ReturnedPlayerAvatars, func(value types.PlayerAvatar) {
+		writer.WriteObject(&value)
+	})
+	gsf.WriteSlice(writer, res.ProcessedStoreItems, func(value types.StoreItem) {
+		writer.WriteObject(&value)
+	})
+	gsf.WriteSlice(writer, res.AvatarAdoptionItems, func(value types.PlayerItem) {
+		writer.WriteObject(&value)
+	})
 }

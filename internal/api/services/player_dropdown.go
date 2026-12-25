@@ -24,21 +24,6 @@ func (s *Service) GetPlayerAvatarsDropdown(ctx context.Context, req w2.GetDropdo
 	return res, wrap.IfErr(op, err)
 }
 
-func (s *Service) GetPlayerItemsDropdown(ctx context.Context, req w2.GetDropdownRequest, playerID int) (w2.GetDropdownResponse[w2.Dropdown], error) {
-	const op = "api.Service.GetPlayerItemsDropdown"
-	res, err := w2db.GetDropdownContext(ctx, s.store.DB(), req, w2db.GetDropdownOptions{
-		From:         "player_item as pi",
-		IDField:      "pi.id",
-		TextField:    "(pi.gsfoid || ' - ' || it.name || ' x' || pi.quantity)",
-		OrderByField: "pi.gsfoid",
-		Build: func(sb *sqlbuilder.SelectBuilder) {
-			sb.Join("item as it", "it.id = pi.item_id")
-			sb.Where(sb.EQ("pi.player_id", playerID))
-		},
-	})
-	return res, wrap.IfErr(op, err)
-}
-
 func (s *Service) GetPlayerOutfitsDropdown(ctx context.Context, req w2.GetDropdownRequest, playerID int) (w2.GetDropdownResponse[w2.Dropdown], error) {
 	const op = "api.Service.GetPlayerOutfitsDropdown"
 	res, err := w2db.GetDropdownContext(ctx, s.store.DB(), req, w2db.GetDropdownOptions{

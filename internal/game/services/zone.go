@@ -15,7 +15,9 @@ func (s *Service) GetZones(ctx context.Context, platform gsf.Platform) ([]types.
 
 	containerIDs, err := w2db.SelectContext(ctx, s.store.DB(), w2db.SelectOptions[int]{
 		Query: "select container_id from zone;",
-		Scan:  func(rows *sql.Rows, containerID *int) error { return rows.Scan(containerID) },
+		Scan: func(rows *sql.Rows, containerID *int) error {
+			return rows.Scan(containerID)
+		},
 	})
 	if err != nil {
 		return nil, wrap.IfErr(op, err)

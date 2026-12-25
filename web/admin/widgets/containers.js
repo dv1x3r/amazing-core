@@ -4,13 +4,14 @@ import * as helpers from '/lib/w2ui.helpers.js'
 export function createContainerLayout() {
   const containerGrid = new w2grid({
     name: 'containerGrid',
-    header: '<i class="fa fa-folder-open"></i> Containers',
+    header: '<i class="fa fa-folder-open"></i> Asset Containers',
     url: {
       get: '/api/v1/container/grid',
       remove: '/api/v1/container/remove',
     },
     recid: 'id',
     recordHeight: 28,
+    disableCVS: true,
     show: {
       header: true,
       footer: true,
@@ -108,7 +109,10 @@ export function createContainerLayout() {
     onEdit: function(event) { openContainerPopup(event) },
     onDblClick: function(event) { openContainerPopup(event) },
     onSelect: function(event) { reloadSubGrids(event) },
-    onDelete: function() { clearSubGrids() },
+    onDelete: async function(event) {
+      await event.complete
+      clearSubGrids()
+    },
   })
 
   const containerAssetGrid = new w2grid({
@@ -123,6 +127,7 @@ export function createContainerLayout() {
     recid: 'id',
     recordHeight: 28,
     reorderRows: true,
+    disableCVS: true,
     show: {
       header: true,
       footer: true,
@@ -175,6 +180,7 @@ export function createContainerLayout() {
     recid: 'id',
     recordHeight: 28,
     reorderRows: true,
+    disableCVS: true,
     show: {
       header: true,
       footer: true,
@@ -245,6 +251,7 @@ export function createContainerLayout() {
 
   return new w2layout({
     name: 'assetContainerLayout',
+    padding: 5,
     panels: [
       { type: 'left', size: '50%', resizable: true, html: containerGrid },
       { type: 'main', size: '50%', html: subLayout },

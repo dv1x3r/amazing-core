@@ -103,7 +103,7 @@ func (s *Service) CreateStoreTheme(ctx context.Context, req w2.SaveFormRequest[S
 		},
 	})
 	if s.store.IsErrConstraintUnique(err) {
-		return 0, wrap.IfErr(op, ErrStoreThemeExists)
+		return 0, ErrStoreThemeExists
 	}
 	return id, wrap.IfErr(op, err)
 }

@@ -4,13 +4,17 @@ import (
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/binary"
+	"maps"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/dv1x3r/amazing-core/internal/game/worldsync"
 	"github.com/dv1x3r/amazing-core/internal/network/gsf"
+	"github.com/dv1x3r/amazing-core/internal/network/gsf/notify"
 	"github.com/dv1x3r/amazing-core/internal/network/gsf/types"
+	"github.com/dv1x3r/amazing-core/internal/network/gsf/types/clientmessagetype"
 )
 
 // detachedSessionTTL is how long a session without connections waits for RELOGIN.
@@ -56,8 +60,8 @@ func (m *SessionManager) Login(conn *gsf.Conn, player *worldsync.Player, platfor
 	s := &Session{
 		platform:       platform,
 		loginName:      loginName,
-		sessionOID:     types.OID{Number: randomInt63() & (1<<40 - 1)},
-		conversationID: randomInt63(),
+		sessionOID:     types.OID{Number: randomInt31()},
+		conversationID: randomInt31(),
 		syncToken:      rand.Text(),
 		player:         player,
 	}
@@ -126,6 +130,17 @@ func (m *SessionManager) Get(conn *gsf.Conn) *Session {
 	return m.byConn[conn]
 }
 
+// KeepAlive sends the empty interest list to every connection, so an idle one gets data:
+// the client closes it after 60 seconds without data (GSFSocketBase.SocketReceiveTimeout) and logs in again.
+func (m *SessionManager) KeepAlive() {
+	m.mu.Lock()
+	conns := slices.Collect(maps.Keys(m.byConn))
+	m.mu.Unlock()
+	for _, conn := range conns {
+		conn.SendNotify(clientmessagetype.INT_LIST, &notify.InterestList{})
+	}
+}
+
 func (m *SessionManager) bindLocked(conn *gsf.Conn, s *Session, isSync bool) {
 	m.unbindLocked(conn)
 	old := &s.userConn
@@ -186,8 +201,9 @@ func (s *Session) expired(now time.Time) bool {
 	return !s.detachedAt.IsZero() && now.Sub(s.detachedAt) > detachedSessionTTL
 }
 
-func randomInt63() int64 {
-	var b [8]byte
+// randomInt31 fits in 31 bits, the client sends longer numbers back corrupted (GSFBitStream.IntModeX.Put).
+func randomInt31() int64 {
+	var b [4]byte
 	_, _ = rand.Read(b[:])
-	return int64(binary.LittleEndian.Uint64(b[:]) >> 1)
+	return int64(binary.LittleEndian.Uint32(b[:]) >> 1)
 }

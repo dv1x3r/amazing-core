@@ -20,7 +20,9 @@ func (s *Service) GetItemAcceptableSlotsByItemID(ctx context.Context, itemID int
 			order by avs.id;
 		`,
 		Args: []any{itemID},
-		Scan: func(rows *sql.Rows, slot *types.OID) error { return rows.Scan(slot) },
+		Scan: func(rows *sql.Rows, slot *types.OID) error {
+			return rows.Scan(slot)
+		},
 	})
 	return slots, wrap.IfErr(op, err)
 }

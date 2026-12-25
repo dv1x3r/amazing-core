@@ -13,7 +13,9 @@ func (s *Service) GetNStringsByType(ctx context.Context, namePartType string, am
 	names, err := w2db.SelectContext(ctx, s.store.DB(), w2db.SelectOptions[string]{
 		Query: "select name from random_name where part_type = ? order by random() limit ?;",
 		Args:  []any{namePartType, amount},
-		Scan:  func(rows *sql.Rows, name *string) error { return rows.Scan(name) },
+		Scan: func(rows *sql.Rows, name *string) error {
+			return rows.Scan(name)
+		},
 	})
 	if err != nil {
 		return nil, wrap.IfErr(op, err)

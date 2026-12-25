@@ -70,7 +70,7 @@ func (s *Service) CreatePlayerOutfit(ctx context.Context, req w2.SaveFormRequest
 		},
 	})
 	if s.store.IsErrConstraintUnique(err) {
-		return 0, wrap.IfErr(op, ErrPlayerOutfitExists)
+		return 0, ErrPlayerOutfitExists
 	}
 	return id, wrap.IfErr(op, err)
 }
@@ -89,7 +89,7 @@ func (s *Service) UpdatePlayerOutfit(ctx context.Context, req w2.SaveFormRequest
 		},
 	})
 	if s.store.IsErrConstraintUnique(err) {
-		return wrap.IfErr(op, ErrPlayerOutfitExists)
+		return ErrPlayerOutfitExists
 	}
 	return wrap.IfErr(op, err)
 }

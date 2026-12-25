@@ -78,7 +78,7 @@ func (s *Service) CreatePlayerAvatar(ctx context.Context, req w2.SaveFormRequest
 		},
 	})
 	if s.store.IsErrConstraintUnique(err) {
-		return 0, wrap.IfErr(op, ErrPlayerAvatarExists)
+		return 0, ErrPlayerAvatarExists
 	}
 	return id, wrap.IfErr(op, err)
 }
@@ -98,7 +98,7 @@ func (s *Service) UpdatePlayerAvatar(ctx context.Context, req w2.SaveFormRequest
 		},
 	})
 	if s.store.IsErrConstraintUnique(err) {
-		return wrap.IfErr(op, ErrPlayerAvatarExists)
+		return ErrPlayerAvatarExists
 	}
 	return wrap.IfErr(op, err)
 }

@@ -10,6 +10,7 @@ export function createBlobLayout() {
     },
     recid: 'id',
     recordHeight: 28,
+    disableCVS: true,
     show: {
       header: true,
       footer: true,
@@ -98,7 +99,7 @@ export function createBlobLayout() {
   })
 
   const form = new w2form({
-    name: `blobDetailsForm`,
+    name: 'blobDetailsForm',
     focus: -1,
     fields: [
       {

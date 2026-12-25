@@ -53,29 +53,30 @@ const dashboardSidebar = new w2sidebar({
           },
         },
         {
-          id: 'asset-containers',
-          text: 'Containers',
-          icon: 'fa fa-folder-open',
-          onClick: async function() {
-            const module = await import('./widgets/containers.js')
-            setDashboardWidget(module.createContainerLayout)
-          },
-        },
-      ],
-    },
-    {
-      id: 'blob-db-group',
-      text: 'blob.db',
-      group: true,
-      expanded: true,
-      nodes: [
-        {
           id: 'asset-files',
           text: 'Asset Files',
           icon: 'fa fa-file',
           onClick: async function() {
             const module = await import('./widgets/blob_db.js')
             setDashboardWidget(module.createBlobLayout)
+          },
+        },
+        {
+          id: 'asset-containers',
+          text: 'Asset Containers',
+          icon: 'fa fa-folder-open',
+          onClick: async function() {
+            const module = await import('./widgets/containers.js')
+            setDashboardWidget(module.createContainerLayout)
+          },
+        },
+        {
+          id: 'site-frame',
+          text: 'Site Frame',
+          icon: 'fa fa-layer-group',
+          onClick: async function() {
+            const module = await import('./widgets/site_frame.js')
+            setDashboardWidget(module.createSiteFrameLayout)
           },
         },
       ],
@@ -87,38 +88,21 @@ const dashboardSidebar = new w2sidebar({
       expanded: true,
       nodes: [
         {
-          id: 'players',
-          text: 'Players',
-          icon: 'fa fa-users',
+          id: 'zones',
+          text: 'Zones',
+          icon: 'fa fa-location-dot',
           onClick: async function() {
-            const module = await import('./widgets/players.js')
-            setDashboardWidget(module.createPlayerLayout)
-          },
-        },
-      ],
-    },
-    {
-      id: 'templates-group',
-      text: 'Templates',
-      group: true,
-      expanded: true,
-      nodes: [
-        {
-          id: 'avatars',
-          text: 'Avatars',
-          icon: 'fa fa-user-astronaut',
-          onClick: async function() {
-            const module = await import('./widgets/avatars.js')
-            setDashboardWidget(module.createAvatarLayout)
+            const module = await import('./widgets/zones.js')
+            setDashboardWidget(module.createZoneLayout)
           },
         },
         {
-          id: 'items',
-          text: 'Items',
-          icon: 'fa fa-football',
+          id: 'buildings',
+          text: 'Buildings',
+          icon: 'fa fa-building',
           onClick: async function() {
-            const module = await import('./widgets/items.js')
-            setDashboardWidget(module.createItemLayout)
+            const module = await import('./widgets/buildings.js')
+            setDashboardWidget(module.createBuildingLayout)
           },
         },
         {
@@ -139,23 +123,23 @@ const dashboardSidebar = new w2sidebar({
             setDashboardWidget(module.createQuestLayout)
           },
         },
-        {
-          id: 'zones',
-          text: 'Zones',
-          icon: 'fa fa-location-dot',
-          onClick: async function() {
-            const module = await import('./widgets/zones.js')
-            setDashboardWidget(module.createZoneLayout)
-          },
-        },
       ],
     },
     {
-      id: 'reference-group',
-      text: 'Reference',
+      id: 'items-group',
+      text: 'Items',
       group: true,
       expanded: true,
       nodes: [
+        {
+          id: 'items',
+          text: 'Items',
+          icon: 'fa fa-football',
+          onClick: async function() {
+            const module = await import('./widgets/items.js')
+            setDashboardWidget(module.createItemLayout)
+          },
+        },
         {
           id: 'item-categories',
           text: 'Item Categories',
@@ -174,6 +158,32 @@ const dashboardSidebar = new w2sidebar({
             setDashboardWidget(module.createStoreThemeLayout)
           },
         },
+      ],
+    },
+    {
+      id: 'players-group',
+      text: 'Players',
+      group: true,
+      expanded: true,
+      nodes: [
+        {
+          id: 'players',
+          text: 'Players',
+          icon: 'fa fa-users',
+          onClick: async function() {
+            const module = await import('./widgets/players.js')
+            setDashboardWidget(module.createPlayerLayout)
+          },
+        },
+        {
+          id: 'avatars',
+          text: 'Avatars',
+          icon: 'fa fa-user-astronaut',
+          onClick: async function() {
+            const module = await import('./widgets/avatars.js')
+            setDashboardWidget(module.createAvatarLayout)
+          },
+        },
         {
           id: 'random-names',
           text: 'Random Names',
@@ -186,24 +196,7 @@ const dashboardSidebar = new w2sidebar({
       ],
     },
     {
-      id: 'config-group',
-      text: 'Config',
-      group: true,
-      expanded: true,
-      nodes: [
-        {
-          id: 'site-frame',
-          text: 'Site Frame',
-          icon: 'fa fa-layer-group',
-          onClick: async function() {
-            const module = await import('./widgets/site_frame.js')
-            setDashboardWidget(module.createSiteFrameLayout)
-          },
-        },
-      ],
-    },
-    {
-      id: 'Tools',
+      id: 'tools-group',
       text: 'Tools',
       group: true,
       expanded: true,

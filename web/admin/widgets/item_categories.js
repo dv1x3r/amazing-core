@@ -11,6 +11,7 @@ export function createItemCategoryLayout() {
     },
     recid: 'id',
     recordHeight: 28,
+    disableCVS: true,
     show: {
       header: true,
       footer: true,
@@ -61,28 +62,11 @@ export function createItemCategoryLayout() {
         text: 'Parent Category',
         size: '200px',
         render: 'dropdown',
+        sortable: true,
       },
       {
         field: 'is_public',
         text: 'Public',
-        size: '70px',
-        render: 'toggle',
-      },
-      {
-        field: 'is_outdoor',
-        text: 'Outdoor',
-        size: '70px',
-        render: 'toggle',
-      },
-      {
-        field: 'is_walkover',
-        text: 'Walkover',
-        size: '70px',
-        render: 'toggle',
-      },
-      {
-        field: 'show_in_dock',
-        text: 'Dock',
         size: '70px',
         render: 'toggle',
       },
@@ -169,34 +153,7 @@ function openItemCategoryPopup(event) {
         type: 'checkbox',
         html: {
           label: 'Is Public',
-          span: 2,
-          column: 0,
-        },
-      },
-      {
-        field: 'is_outdoor',
-        type: 'checkbox',
-        html: {
-          label: 'Is Outdoor',
-          span: 2,
-          column: 0,
-        },
-      },
-      {
-        field: 'is_walkover',
-        type: 'checkbox',
-        html: {
-          label: 'Is Walkover',
-          span: 2,
-          column: 0,
-        },
-      },
-      {
-        field: 'show_in_dock',
-        type: 'checkbox',
-        html: {
-          label: 'Show in Dock',
-          span: 2,
+          span: 6,
           column: 0,
         },
       },
@@ -215,7 +172,7 @@ function openItemCategoryPopup(event) {
   w2popup.open({
     title: isEditMode ? 'Edit Item Category' : 'New Item Category',
     body: '<div id="popup-form" style="width: 100%; height: 100%;"></div>',
-    width: 600, height: 420, showMax: false, resizable: false,
+    width: 600, height: 320, showMax: false, resizable: false,
   })
     .then(() => form.render('#popup-form'))
     .close(() => form.destroy())

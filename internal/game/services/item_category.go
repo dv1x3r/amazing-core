@@ -16,10 +16,7 @@ func (s *Service) GetItemCategories(ctx context.Context, publicOnly bool) ([]typ
 			select
 				ic.gsfoid,
 				icp.gsfoid as parent_gsfoid,
-				ic.name,
-				ic.is_outdoor,
-				ic.is_walkover,
-				ic.show_in_dock
+				ic.name
 			from item_category as ic
 			left join item_category as icp on icp.id = ic.parent_id
 			where (? = 0 or ic.is_public = 1);
@@ -30,9 +27,6 @@ func (s *Service) GetItemCategories(ctx context.Context, publicOnly bool) ([]typ
 				&category.OID,
 				&category.ParentOID,
 				&category.Name,
-				&category.IsOutdoor,
-				&category.IsWalkover,
-				&category.ShowInDock,
 			)
 		},
 	})
@@ -49,10 +43,7 @@ func (s *Service) GetItemCategoriesByItemID(ctx context.Context, itemID int) ([]
 			select
 				ic.gsfoid,
 				icp.gsfoid as parent_gsfoid,
-				ic.name,
-				ic.is_outdoor,
-				ic.is_walkover,
-				ic.show_in_dock
+				ic.name
 			from item_category_map as icm
 			join item_category as ic on ic.id = icm.category_id
 			left join item_category as icp on icp.id = ic.parent_id
@@ -64,9 +55,6 @@ func (s *Service) GetItemCategoriesByItemID(ctx context.Context, itemID int) ([]
 				&category.OID,
 				&category.ParentOID,
 				&category.Name,
-				&category.IsOutdoor,
-				&category.IsWalkover,
-				&category.ShowInDock,
 			)
 		},
 	})
