@@ -152,6 +152,7 @@ func NewServer(logger *slog.Logger, svc *services.Service) *Server {
 	handleUser(usermessagetype.GET_QUEST_FROM_PARENT, handler.GetQuestFromParent)
 	handleUser(usermessagetype.GET_QUEST_ALL_FROM_PARENT, handler.GetQuestAllFromParent)
 	handleUser(usermessagetype.CREATE_QUEST, handler.CreateQuest)
+	handleUser(usermessagetype.CREATE_PLAYER_MISSION, handler.CreatePlayerMission)
 	handleUser(usermessagetype.ACCEPT_QUEST, handler.AcceptQuest)
 	handleUser(usermessagetype.START_QUEST, handler.StartQuest)
 	handleUser(usermessagetype.ADD_QUEST_ITEM, handler.AddQuestItem)

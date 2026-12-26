@@ -49,6 +49,13 @@ export function createBuildingLayout() {
         sortable: true,
         searchable: 'text',
       },
+      {
+        field: 'default_stage',
+        text: 'Default Stage',
+        size: '100px',
+        render: 'int',
+        sortable: true,
+      },
     ],
     defaultOperator: {
       'text': 'contains',
@@ -119,6 +126,17 @@ function openBuildingPopup(event) {
           column: 0,
         },
       },
+      {
+        field: 'default_stage',
+        type: 'int',
+        options: { min: 0 },
+        html: {
+          label: 'Default Stage',
+          attr: 'size="10" placeholder="0"',
+          span: 6,
+          column: 0,
+        },
+      },
     ],
     actions: {
       async Save() {
@@ -134,7 +152,7 @@ function openBuildingPopup(event) {
   w2popup.open({
     title: isEditMode ? 'Edit Building' : 'New Building',
     body: '<div id="popup-form" style="width: 100%; height: 100%;"></div>',
-    width: 600, height: 260, showMax: false, resizable: false,
+    width: 600, height: 300, showMax: false, resizable: false,
   })
     .then(() => form.render('#popup-form'))
     .close(() => form.destroy())

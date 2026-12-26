@@ -123,6 +123,14 @@ const dashboardSidebar = new w2sidebar({
             setDashboardWidget(module.createQuestLayout)
           },
         },
+      ],
+    },
+    {
+      id: 'activities-group',
+      text: 'Activities',
+      group: true,
+      expanded: true,
+      nodes: [
         {
           id: 'wheel-prizes',
           text: 'Wheel Prizes',
@@ -130,6 +138,15 @@ const dashboardSidebar = new w2sidebar({
           onClick: async function() {
             const module = await import('./widgets/wheel_prizes.js')
             setDashboardWidget(module.createWheelPrizeLayout)
+          },
+        },
+        {
+          id: 'fishing',
+          text: 'Fishing',
+          icon: 'fa fa-fish',
+          onClick: async function() {
+            const module = await import('./widgets/fishing.js')
+            setDashboardWidget(module.createFishLayout)
           },
         },
       ],

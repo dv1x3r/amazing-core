@@ -2,39 +2,41 @@
 
   <h2><i class="fa fa-circle-info"></i> Zones</h2>
 
-  <p>
-    A zone is an asset container with the zone scene and its content.
-  </p>
-
   <section>
     <h3>Asset Container</h3>
     <p>
-      <code>Scene_Unity3D</code> with the <code>Main_Scene</code> group is the zone scene.
-      As the zone scene, <code>Springtime003</code>, <code>HomeLotSmall</code> and <code>Dress_your_pet</code>
-      are loaded from the client build, not downloaded.
+      <code>Scene_Unity3D</code> with the <code>Main_Scene</code> group: the scene.
+      <code>Springtime003</code>, <code>HomeLotSmall</code> and <code>Dress_your_pet</code>
+      are taken from the client build, not downloaded.
       <br>
-      <code>EmptyScene.unity3d</code> without a group is required in every zone:
-      it has the NPC dialog camera, the radial menus and the minimap.
+      <code>EmptyScene.unity3d</code> without a group: required in every zone,
+      it has the camera of the NPC dialogs, the radial menus and the minimap.
       <br>
-      <code>Text</code> is the zone name, the locked flag and the areas (<code>SpringBay_Zone.txt</code>).
+      <code>Text</code>: the zone name, the locked flag and the areas (<code>SpringBay_Zone.txt</code>).
       The spawn points do not load without it.
       <br>
-      <code>Treenode</code> with the <code>SpawnPoints</code> group lists the item spawn point sets
-      (<code>SpringBay_SpawnPoints.txt</code>).
+      <code>Treenode</code> with the <code>SpawnPoints</code> group:
+      the list of the spawn point sets (<code>SpringBay_SpawnPoints.txt</code>).
       <br>
-      <code>Prefab_Unity3D</code> are the spawn point sets the quests use (<code>CSPS_CenterSquare.unity3d</code>),
-      the music the zone scene asks for by name (<code>BGM_springtime_4.unity3d</code>)
-      and the voices the quest files ask for by name (<code>DIAG_SPZ_Job_Bloom_Job11_Outro.unity3d</code>).
+      <code>Prefab_Unity3D</code>: the spawn point sets the quests use (<code>CSPS_CenterSquare.unity3d</code>),
+      the music of the scene (<code>BGM_*.unity3d</code>) and the voices of the quests (<code>DIAG_*.unity3d</code>).
+    </p>
+  </section>
+
+  <section>
+    <h3>Quest Items</h3>
+    <p>
+      When a quest asks for a set the zone does not have, the client takes the last one it has in the list.
+      In Spring Bay it is <code>Yepi_ufo</code>, the items appear at the UFO of Yepi.
     </p>
   </section>
 
   <section>
     <h3>Home Yard</h3>
     <p>
-      The yard has no container, the server sends its scene and <code>EmptyScene</code> itself.
+      The yard has no container, its scene is set in the server code.
       <br>
-      The NPC zone <code>HardCodedZoneId (4, 16, 0, 2937912)</code> is required for the yard NPCs.
-      NPCs are placed in zones on the <b>NPCs</b> page.
+      Its NPCs are in the <code>HardCodedZoneId (4, 16, 0, 2937912)</code> zone, do not delete it.
     </p>
   </section>
 

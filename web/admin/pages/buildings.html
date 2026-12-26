@@ -3,30 +3,32 @@
   <h2><i class="fa fa-circle-info"></i> Buildings</h2>
 
   <p>
-    A building is an asset container with the models of an NPC shop or area, placed in a zone.
+    A building is a shop of an NPC or an area of a zone.
   </p>
 
   <section>
     <h3>Asset Container</h3>
     <p>
-      <code>Text</code> is the BuildingCompletion treenode, it lists the model of every stage.
+      <code>Text</code>: the BuildingCompletion treenode, the list of the models by stage.
       <br>
-      <code>Scene_Unity3D</code> and <code>Prefab_Unity3D</code> are the models.
-      Their <code>res_name</code> must be the same as in the treenode.
-      The position is a part of the model.
+      <code>Scene_Unity3D</code>, <code>Prefab_Unity3D</code>: the models,
+      <code>res_name</code> is the same as in the treenode. The position is a part of the model.
     </p>
   </section>
 
   <section>
     <h3>Stage</h3>
     <p>
-      Every player has their own stage, it is set in the <b>Buildings</b> tab of the <b>Players</b> page.
-      A player without a record is at stage 0.
+      Every player has their own stage: <b>Players</b>, <b>Buildings</b>.
+      Without a record it is the <b>Default Stage</b>.
       <br>
-      When the container has no model for the stage, the client shows the first model it has.
+      When the container has no model for the stage, the client shows the first one it has.
+      <br>
+      The store of an NPC opens with a click on its shop, a shop of stage 0 has no store.
       <br>
       The client asks for the stages on the zone load and after every completed quest.
-      Nothing raises them yet: the rules were on the original server and are not in the client.
+      <br>
+      Nothing raises them in the game yet, the original rules are unknown.
     </p>
   </section>
 

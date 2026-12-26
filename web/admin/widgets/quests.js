@@ -139,10 +139,10 @@ export function createQuestLayout() {
         render: 'int',
       },
       {
-        field: 'cooldown',
-        text: 'Cooldown',
-        size: '80px',
-        render: 'int',
+        field: 'item',
+        text: 'Item',
+        size: '120px',
+        render: 'dropdown',
       },
     ],
     onAdd: function(event) { openQuestPopup(event) },
@@ -433,12 +433,12 @@ function openQuestPopup(event) {
         },
       },
       {
-        field: 'cooldown',
-        type: 'int',
+        field: 'item',
+        type: 'list',
+        options: helpers.remoteListOptions('/api/v1/item/dropdown'),
         html: {
-          label: 'Cooldown',
-          attr: 'size="10" placeholder="0"',
-          text: ' seconds',
+          label: 'Item',
+          attr: 'style="width:100%;" placeholder="Type to search..."',
           span: 6,
           column: 0,
         },
@@ -467,7 +467,7 @@ function openQuestPopup(event) {
   w2popup.open({
     title: isEditMode ? 'Edit Quest' : 'New Quest',
     body: '<div id="popup-form" style="width: 100%; height: 100%;"></div>',
-    width: 600, height: 470, showMax: false, resizable: false,
+    width: 600, height: 500, showMax: false, resizable: false,
   })
     .then(() => form.render('#popup-form'))
     .close(() => form.destroy())

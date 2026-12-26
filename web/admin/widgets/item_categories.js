@@ -172,7 +172,7 @@ function openItemCategoryPopup(event) {
   w2popup.open({
     title: isEditMode ? 'Edit Item Category' : 'New Item Category',
     body: '<div id="popup-form" style="width: 100%; height: 100%;"></div>',
-    width: 600, height: 320, showMax: false, resizable: false,
+    width: 600, height: 340, showMax: false, resizable: false,
   })
     .then(() => form.render('#popup-form'))
     .close(() => form.destroy())

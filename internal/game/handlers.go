@@ -942,15 +942,25 @@ func (h *Handler) GetPlayerNPCs(w gsf.ResponseWriter, r *gsf.Request) error {
 }
 
 // GetRuleCount lets the client teleport the player to an NPC, USTeleport asks for the spawn point before it.
+// The fishing game asks how many of the hooked fish the player has.
 func (h *Handler) GetRuleCount(w gsf.ResponseWriter, r *gsf.Request) error {
 	req := &messages.GetRuleCountRequest{}
 	if err := r.Read(req); err != nil {
 		return err
 	}
-	// TODO: no expression is evaluated yet, with 0 the client takes "SpawnPoint_Default" or the first location.
+	session, err := h.session(r)
+	if err != nil {
+		return err
+	}
+	// TODO: no other expression is evaluated yet, with 0 the client takes "SpawnPoint_Default" or the first location.
+	count, err := h.svc.CountPlayerFish(r.Context(), session.player.OID, req.Expression)
+	if err != nil {
+		return err
+	}
 	return w.Write(&messages.GetRuleCountResponse{
 		InstanceOID: req.InstanceOID,
 		TemplateOID: req.TemplateOID,
+		Count:       count,
 	})
 }
 
@@ -1054,7 +1064,7 @@ func (h *Handler) GetRuleInstanceInfo(w gsf.ResponseWriter, r *gsf.Request) erro
 	return w.Write(res)
 }
 
-// GetRuleInstanceData gives Karma's Wheel its spins and prizes.
+// GetRuleInstanceData gives Karma's Wheel its spins and prizes, and the fishing game its fish.
 func (h *Handler) GetRuleInstanceData(w gsf.ResponseWriter, r *gsf.Request) error {
 	req := &messages.GetRuleInstanceDataRequest{}
 	if err := r.Read(req); err != nil {
@@ -1066,13 +1076,22 @@ func (h *Handler) GetRuleInstanceData(w gsf.ResponseWriter, r *gsf.Request) erro
 	}
 	res := &messages.GetRuleInstanceDataResponse{}
 	res.Property.ChildrenGroup = map[string][]types.RuleProperty{}
-	// The fishing and the multiplayer quests also send this message, they are not implemented.
+	// The multiplayer quests also send this message, they are not implemented.
 	if req.InstanceOID == services.WheelNPCOID {
 		items, err := h.svc.GetWheelItems(r.Context(), session.player.OID)
 		if err != nil {
 			return err
 		}
 		res.Property.ChildrenGroup["Registered"] = items
+	} else if req.Expression == "Item.Fish" {
+		fish, err := h.svc.HookFish(r.Context(), session.player.OID, req.InstanceOID)
+		if err != nil {
+			if errors.Is(err, services.ErrQuestNotFound) || errors.Is(err, services.ErrFishNotFound) {
+				return gsf.NewError(err, appcode.NOT_FOUND)
+			}
+			return err
+		}
+		res.Property.ChildrenGroup["Fish"] = []types.RuleProperty{fish}
 	}
 	return w.Write(res)
 }
@@ -1254,6 +1273,29 @@ func (h *Handler) CreateQuest(w gsf.ResponseWriter, r *gsf.Request) error {
 	return w.Write(res)
 }
 
+// CreatePlayerMission starts the fishing game, the client takes the mission from GetCMSMissions.
+func (h *Handler) CreatePlayerMission(w gsf.ResponseWriter, r *gsf.Request) error {
+	req := &messages.CreatePlayerMissionRequest{}
+	if err := r.Read(req); err != nil {
+		return err
+	}
+	session, err := h.session(r)
+	if err != nil {
+		return err
+	}
+	playerQuestOID, _, err := h.svc.CreatePlayerQuest(r.Context(), session.player.OID, req.MissionOID)
+	if err != nil {
+		if errors.Is(err, services.ErrQuestNotFound) {
+			return gsf.NewError(err, appcode.NOT_FOUND)
+		}
+		return err
+	}
+	return w.Write(&messages.CreatePlayerMissionResponse{
+		PlayerMissionOID:      playerQuestOID,
+		PlayerMissionStepOIDs: []types.OID{},
+	})
+}
+
 // AcceptQuest saves that the player accepted the quest.
 func (h *Handler) AcceptQuest(w gsf.ResponseWriter, r *gsf.Request) error {
 	req := &messages.AcceptQuestRequest{}
@@ -1354,7 +1396,7 @@ func (h *Handler) CompleteQuest(w gsf.ResponseWriter, r *gsf.Request) error {
 	if err != nil {
 		return err
 	}
-	closed, parentOID, err := h.svc.ClosePlayerQuest(r.Context(), session.player.OID, req.PlayerQuestOID)
+	closed, parentOID, playerItem, err := h.svc.ClosePlayerQuest(r.Context(), session.platform, session.player.OID, req.PlayerQuestOID)
 	if err != nil {
 		return err
 	}
@@ -1369,6 +1411,14 @@ func (h *Handler) CompleteQuest(w gsf.ResponseWriter, r *gsf.Request) error {
 	res.IsCompleted = closed
 	// The gift step of the reward scene never ends with an empty list, and the client does not show a negative reward.
 	res.AwardSet = []types.QuestAwardElement{{Delta: -1}}
+	if playerItem != nil {
+		res.AwardSet = []types.QuestAwardElement{{
+			OID:        playerItem.Item.OID,
+			Delta:      1,
+			Asset:      &playerItem.Item.AssetContainer,
+			PlayerItem: playerItem,
+		}}
+	}
 	return w.Write(res)
 }
 
@@ -1405,12 +1455,27 @@ func (h *Handler) GetPlayerMissions(w gsf.ResponseWriter, r *gsf.Request) error 
 	return w.Write(&messages.GetPlayerMissionsResponse{PlayerMissions: []types.PlayerQuest{}})
 }
 
-// GetCMSMissions answers with no mission definitions, missions are not implemented.
+// GetCMSMissions gives the fishing game the quest of its water, the other missions are not implemented.
 func (h *Handler) GetCMSMissions(w gsf.ResponseWriter, r *gsf.Request) error {
-	if err := r.Read(&messages.GetCMSMissionsRequest{}); err != nil {
+	req := &messages.GetCMSMissionsRequest{}
+	if err := r.Read(req); err != nil {
 		return err
 	}
-	return w.Write(&messages.GetCMSMissionsResponse{Missions: []types.Quest{}})
+	session, err := h.session(r)
+	if err != nil {
+		return err
+	}
+	res := &messages.GetCMSMissionsResponse{Missions: []types.Quest{}}
+	for _, hierarchy := range req.Hierarchies {
+		quest, err := h.svc.GetActivityQuest(r.Context(), session.platform, hierarchy)
+		if err != nil {
+			return err
+		}
+		if quest != nil {
+			res.Missions = append(res.Missions, *quest)
+		}
+	}
+	return w.Write(res)
 }
 
 // QuestEventInProgress answers with no mob quest events, mob quests are not implemented.

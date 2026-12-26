@@ -249,7 +249,7 @@ function openNPCPopup(event) {
   w2popup.open({
     title: isEditMode ? 'Edit NPC' : 'New NPC',
     body: '<div id="popup-form" style="width: 100%; height: 100%;"></div>',
-    width: 600, height: 320, showMax: false, resizable: false,
+    width: 600, height: 340, showMax: false, resizable: false,
   })
     .then(() => form.render('#popup-form'))
     .close(() => form.destroy())

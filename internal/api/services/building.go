@@ -15,9 +15,10 @@ import (
 var ErrBuildingExists = errors.New("building with the same container already exists")
 
 type Building struct {
-	ID        int         `json:"id"`
-	Container w2.Dropdown `json:"container"`
-	Zone      w2.Dropdown `json:"zone"`
+	ID           int           `json:"id"`
+	Container    w2.Dropdown   `json:"container"`
+	Zone         w2.Dropdown   `json:"zone"`
+	DefaultStage w2.Field[int] `json:"default_stage"`
 }
 
 func (s *Service) GetBuildingGrid(ctx context.Context, req w2.GetGridRequest) (w2.GetGridResponse[Building], error) {
@@ -30,6 +31,7 @@ func (s *Service) GetBuildingGrid(ctx context.Context, req w2.GetGridRequest) (w
 			"(ac.gsfoid || ' - ' || ac.name) as container",
 			"b.zone_id",
 			"(zc.gsfoid || ' - ' || zc.name) as zone",
+			"b.default_stage",
 		},
 		Where: map[string]string{
 			"id":        "b.id",
@@ -37,9 +39,10 @@ func (s *Service) GetBuildingGrid(ctx context.Context, req w2.GetGridRequest) (w
 			"zone":      "zc.gsfoid || ' - ' || zc.name",
 		},
 		OrderBy: map[string]string{
-			"id":        "b.id",
-			"container": "ac.name",
-			"zone":      "zc.gsfoid",
+			"id":            "b.id",
+			"container":     "ac.name",
+			"zone":          "zc.gsfoid",
+			"default_stage": "b.default_stage",
 		},
 		Build: func(sb *sqlbuilder.SelectBuilder, _ w2db.GetGridBuildOptions) {
 			sb.Join("asset_container as ac", "ac.id = b.container_id")
@@ -53,6 +56,7 @@ func (s *Service) GetBuildingGrid(ctx context.Context, req w2.GetGridRequest) (w
 				&record.Container.Text,
 				&record.Zone.ID,
 				&record.Zone.Text,
+				&record.DefaultStage,
 			)
 		},
 	})
@@ -64,8 +68,9 @@ func (s *Service) CreateBuilding(ctx context.Context, req w2.SaveFormRequest[Bui
 	id, err := w2db.InsertContext(ctx, s.store.DB(), w2db.InsertOptions{
 		Into: "building",
 		Values: map[string]any{
-			"container_id": req.Record.Container.ID,
-			"zone_id":      req.Record.Zone.ID,
+			"container_id":  req.Record.Container.ID,
+			"zone_id":       req.Record.Zone.ID,
+			"default_stage": req.Record.DefaultStage.NotNull(),
 		},
 	})
 	if s.store.IsErrConstraintUnique(err) {
@@ -79,8 +84,9 @@ func (s *Service) UpdateBuilding(ctx context.Context, req w2.SaveFormRequest[Bui
 	_, err := w2db.UpdateContext(ctx, s.store.DB(), w2db.UpdateOptions{
 		Update: "building",
 		Values: map[string]any{
-			"container_id": req.Record.Container.ID,
-			"zone_id":      req.Record.Zone.ID,
+			"container_id":  req.Record.Container.ID,
+			"zone_id":       req.Record.Zone.ID,
+			"default_stage": req.Record.DefaultStage.NotNull(),
 		},
 		Where: map[string]any{
 			"id": req.Record.ID,

@@ -191,7 +191,7 @@ function openWheelPrizePopup(event) {
   w2popup.open({
     title: isEditMode ? 'Edit Wheel Prize' : 'New Wheel Prize',
     body: '<div id="popup-form" style="width: 100%; height: 100%;"></div>',
-    width: 600, height: 370, showMax: false, resizable: false,
+    width: 600, height: 380, showMax: false, resizable: false,
   })
     .then(() => form.render('#popup-form'))
     .close(() => form.destroy())

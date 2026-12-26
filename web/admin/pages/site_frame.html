@@ -3,196 +3,183 @@
   <h2><i class="fa fa-circle-info"></i> Site Frame</h2>
 
   <p>
-    The site frame is the root asset container with the core assets, UI skins and localization.
-    The client requests it on start and after login, the only known <code>type_value</code> is 1.
+    The files the client needs in every zone.
+    It asks for them on the start and after the login, only with <b>Type Value</b> 1.
   </p>
-
   <p>
-    Assets are found by <code>res_name</code>, exact and case-sensitive.
-    Files from the cache could have invalid names and must be renamed to the name the client asks for.
+    The client finds a file by the exact <code>res_name</code>, case-sensitive.
+    The names from the cache can be wrong, rename the file to the name the client asks for.
     <br>
-    The asset type matters only for <code>Audio</code>, <code>Config_Text</code>, <code>LocalizedText</code>,
-    <code>Movie_Unity3D</code>, <code>Nix_Animation_Unity3D</code>, <code>Preload_PrefabUnity3D</code> and
-    <code>Scene_Unity3D</code>.
+    The type matters only for <code>Audio</code>, <code>Config_Text</code>, <code>LocalizedText</code>,
+    <code>Movie_Unity3D</code>, <code>Nix_Animation_Unity3D</code>,
+    <code>Preload_PrefabUnity3D</code> and <code>Scene_Unity3D</code>.
   </p>
 
   <section>
     <h3>Settings</h3>
     <p>
-      <code>Avatar_SlotIds.txt</code> is a slot registry for wearable/equippable avatar parts.
-      Also imported to the <code>avatar_slot</code> SQL table.
+      <code>Avatar_SlotIds.txt</code>: the avatar slots, the same as in the <code>avatar_slot</code> table.
       <br>
-      <code>PlayerEmotes.txt</code> lists the player emotes with their animations and sounds.
-      It needs the <code>Config_Text</code> type.
+      <code>PlayerEmotes.txt</code> (<code>Config_Text</code>): the emotes with their animations and sounds.
       <br>
-      <code>NPCStore.txt</code> has the tooltips of the NPC store window.
-      It needs the <code>Config_Text</code> type.
+      <code>NPCStore.txt</code> (<code>Config_Text</code>): the tooltips of the NPC store.
       <br>
-      <code>Main_Localization.txt</code> is a localization file for buttons and main text.
+      <code>Main_Localization.txt</code>: the texts of the buttons and windows.
       <br>
-      <code>GameConfig.txt</code> has the client settings: the maximum levels, the heartbeat and inactivity times.
-      Without it the client takes its built-in one, with <code>MaxXPLevel</code> 50.
+      <code>GameConfig.txt</code>: the maximum levels, the heartbeat and inactivity times.
+      Without it the client takes its own one, with <code>MaxXPLevel</code> 50.
       <br>
-      <code>GeneralTaskConfiguration.txt</code> has the settings of the arrow to the nearest quest item
-      and the treasure distance. Without it the arrow is not shown.
+      <code>GeneralTaskConfiguration.txt</code>: the arrow to the nearest quest item, not shown without it,
+      and the treasure distance.
     </p>
   </section>
 
   <section>
-    <h3>Dressing Room</h3>
+    <h3>Player</h3>
     <p>
-      <code>DressYourZing_Layout.txt</code> is the dressing room UI layout.
+      <code>Player_Base.unity3d</code>: the base Zing rig with the shared animations.
       <br>
-      <code>Dress_your_pet.unity3d</code> is the preloaded dressing room scene.
-    </p>
-  </section>
-
-  <section>
-    <h3>Core</h3>
-    <p>
-      <code>Player_Base.unity3d</code> is the base Zing rig with shared animations.
+      <code>PlayerCamera.unity3d</code>: the camera.
       <br>
-      <code>PlayerCamera.unity3d</code> is the player camera prefab.
+      <code>ShadersList.unity3d</code>: some special shaders, the others are in the client.
       <br>
-      <code>ShadersList.unity3d</code> contains some special shaders. Other shaders are built into the client.
+      <code>DressYourZing_Layout.txt</code>, <code>Dress_your_pet.unity3d</code>:
+      the window and the scene of the dressing room.
     </p>
   </section>
 
   <section>
     <h3>World</h3>
     <p>
-      <code>Sky.unity3d</code> is the cloud layer spawned above zones.
+      <code>Sky.unity3d</code>: the clouds.
       <br>
-      <code>TeleportSmoke.unity3d</code> is the teleport smoke effect.
+      <code>TeleportSmoke.unity3d</code>: the teleport smoke.
       <br>
-      <code>minimap_base.unity3d</code> is the zone map base mesh and texture.
+      <code>minimap_base.unity3d</code>: the map.
       <br>
-      <code>dock_up.unity3d</code> and <code>dock_down.unity3d</code> are panel slide sounds.
+      <code>dock_up.unity3d</code>, <code>dock_down.unity3d</code>: the sounds of the panels.
       <br>
-      <code>syst019_arrow.unity3d</code>, <code>syst019_map.unity3d</code> and <code>syst019_shovel.unity3d</code>
-      are the treasure hunt arrow, map and shovel models.
+      <code>Arrow.unity3d</code>: the arrow to the nearest quest item.
       <br>
-      <code>Crown.unity3d</code> is the crown shown above the mob quest leader.
+      <code>syst019_arrow.unity3d</code>, <code>syst019_map.unity3d</code>, <code>syst019_shovel.unity3d</code>:
+      the treasure hunt.
       <br>
-      <code>Arrow.unity3d</code> is the arrow to the nearest quest item.
+      <code>Crown.unity3d</code>: the crown of the mob quest leader.
     </p>
   </section>
 
   <section>
     <h3>Quest Rewards</h3>
     <p>
-      <code>RewardUIPane.unity3d</code> is the quest reward dialog,
-      and <code>RewardItem.unity3d</code> is a reward item row inside it.
+      <code>RewardUIPane.unity3d</code>, <code>RewardItem.unity3d</code>: the reward window and its row.
       <br>
-      <code>Reward_scene_overall.unity3d</code> is the camera and the player point of the reward scene next to the NPC.
+      <code>Reward_scene_overall.unity3d</code>: the camera of the reward scene next to the NPC.
       <br>
-      <code>Award_XP.png</code>, <code>Award_Coins.png</code> and <code>Award_RP.png</code> are the reward icons.
+      <code>Award_XP.png</code>, <code>Award_Coins.png</code>, <code>Award_RP.png</code>: the reward icons.
       <br>
-      <code>task017.icon.png</code> and <code>task018.icon.png</code> are the icons of an offered quest,
-      <code>task019.icon.png</code> and <code>task020.icon.png</code> of a completed one.
-      Without the last two the reward window does not open and the game locks.
+      <code>task017.icon.png</code>, <code>task018.icon.png</code>: the icons of an offered quest.
+      <br>
+      <code>task019.icon.png</code>, <code>task020.icon.png</code>: the icons of a completed quest.
+      Without them the reward window does not open and the game locks.
     </p>
   </section>
 
   <section>
-    <h3>NPC and Crafting UI</h3>
+    <h3>NPC and Crafting</h3>
     <p>
-      <code>NPC_&lt;Name&gt;.png</code> are the portraits of the NPCs for the Skills List and the quest windows.
+      <code>NPC_&lt;Name&gt;.png</code>: the portraits in the Skills List and the quest windows.
       <br>
-      <code>NPC_Hint.unity3d</code> is the NPC hint bubble.
+      <code>NPC_Hint.unity3d</code>, <code>HintBubble.unity3d</code>: the hints of an NPC and of a material.
       <br>
-      <code>NPC_Choice.unity3d</code> is an NPC skill entry.
+      <code>NPC_Choice.unity3d</code>: a row of the Skills List.
       <br>
-      <code>HintBubble.unity3d</code> is the material hint bubble.
-      <br>
-      <code>MaterialCard.unity3d</code>, <code>RecipeCard.unity3d</code>, <code>TypeCard.unity3d</code>
-      and <code>Skill List.unity3d</code> are crafting journal cards and lists.
-      <br>
-      <code>CraftingUIPane.unity3d</code> is the crafting dialog.
+      <code>CraftingUIPane.unity3d</code>, <code>MaterialCard.unity3d</code>, <code>RecipeCard.unity3d</code>,
+      <code>TypeCard.unity3d</code>, <code>Skill List.unity3d</code>: the crafting window.
     </p>
   </section>
 
   <section>
     <h3>Fishing and Home Upgrade</h3>
     <p>
-      <code>Bobber.unity3d</code> is the fishing bobber,
-      and <code>PreloadedFishingSounds.unity3d</code> contains the fishing sounds.
+      <code>Bobber.unity3d</code>, <code>PreloadedFishingSounds.unity3d</code>: the bobber and the fishing sounds.
       <br>
-      <code>BrickCamera.unity3d</code> is the house upgrade camera animation,
-      and <code>PreloadedHomeUpgrade.unity3d</code> contains the house upgrade sounds.
+      <code>fish019.unity3d</code> (<code>Preload_PrefabUnity3D</code>): the model of every fish on the hook,
+      the client takes the last file with <code>fish</code> in its name.
+      <br>
+      <code>BrickCamera.unity3d</code>, <code>PreloadedHomeUpgrade.unity3d</code>:
+      the camera and the sounds of a house upgrade.
     </p>
   </section>
 
   <section>
     <h3>Nix</h3>
     <p>
-      <code>NixConfig.txt</code> lists the zone and screen Nix, the spawn timing and the mini-game chances.
+      <code>NixConfig.txt</code>: which Nix appear, when, and the chances of their mini games.
       <br>
-      <code>NPCtheNix001.unity3d</code> to <code>NPCtheNix006.unity3d</code> are the zone Nix,
-      <code>NixSpawnpoints.unity3d</code> are their spawn points.
+      <code>NPCtheNix001.unity3d</code> to <code>NPCtheNix006.unity3d</code>, <code>NixSpawnpoints.unity3d</code>:
+      the Nix in the zone and their points.
       <br>
-      <code>ScreenNix001.unity3d</code> to <code>ScreenNix006.unity3d</code> are the Nix over mini-games,
-      with <code>ScreenNixSpawnpoints.unity3d</code> and <code>ScreenNixLight.unity3d</code>.
-      <code>ScreenNix004.unity3d</code> is missing from the cache.
+      <code>ScreenNix001.unity3d</code> to <code>ScreenNix006.unity3d</code>,
+      <code>ScreenNixSpawnpoints.unity3d</code>, <code>ScreenNixLight.unity3d</code>: the Nix over the mini games.
+      <code>ScreenNix004.unity3d</code> is not in the cache.
       <br>
-      <code>nixsounds.unity3d</code> are the Nix sounds, <code>nixShieldExplode.unity3d</code> is the shield explosion.
+      <code>nixsounds.unity3d</code>, <code>nixShieldExplode.unity3d</code>: the sounds and the shield explosion.
       <br>
-      <code>ninjaSpawnIn_comboAnim.unity3d</code> and <code>ninjaSpawnOut_comboAnim.unity3d</code> are the spawn smoke,
-      <code>&lt;spawn point&gt;_Loop_comboAnim.unity3d</code> are the spawn point props.
-      They need the <code>Nix_Animation_Unity3D</code> type and exact names.
+      <code>ninjaSpawnIn_comboAnim.unity3d</code>, <code>ninjaSpawnOut_comboAnim.unity3d</code>
+      (<code>Nix_Animation_Unity3D</code>): the spawn smoke.
       <br>
-      The hash-named <code>Nix_Animation_Unity3D</code> bundles are the Nix body animations (<code>theNix_*</code> inside),
-      only their type matters.
+      <code>&lt;spawn point&gt;_Loop_comboAnim.unity3d</code> (<code>Nix_Animation_Unity3D</code>):
+      the props of the spawn points.
+      <br>
+      The files with hash names (<code>Nix_Animation_Unity3D</code>):
+      the animations of the Nix (<code>theNix_*</code> inside), only their type matters.
     </p>
   </section>
 
   <section>
     <h3>UI Skins</h3>
     <p>
-      A skin is a <code>&lt;skin&gt;.txt</code> file and its texture, a <code>.unity3d</code> bundle or a <code>.png</code>,
-      the texture name is in the skin file. Without a skin the window has no background.
+      A skin is a <code>.txt</code> and its texture, a <code>.unity3d</code> or a <code>.png</code>.
+      The name of the texture is in the <code>.txt</code>, it can differ from the name of the skin:
+      <code>TaskV2_Texture</code> has <code>TaskV2_Texture_Image</code>.
       <br>
-      <code>Task_dialogue_Texture</code> is the NPC speech bubble.
+      Without a skin the window has no background.
       <br>
-      <code>TaskV2_Texture</code> (texture <code>TaskV2_Texture_Image</code>) is the job dialog and the job frame.
+      <code>Task_dialogue_Texture</code>: the speech bubble of an NPC.
       <br>
-      <code>Missions_Texture</code> is used by the job dialog.
+      <code>TaskV2_Texture</code>, <code>Missions_Texture</code>: the job window and the job frame.
       <br>
-      <code>Task_Complete_Incomplete_Headers_Texture</code> is the job complete and incomplete headers.
+      <code>Task_Complete_Incomplete_Headers_Texture</code>: the headers of a completed and an incomplete job.
       <br>
-      <code>Supersnack_Texture.unity3d</code> is the texture for the Supersnack skin built into the client.
+      <code>Driving_Texture</code>, <code>microEggdrop_texture</code>, <code>microThrowing_texture</code>:
+      the car, egg drop and throwing games.
       <br>
-      <code>Driving_Texture</code> (texture <code>Driving_Texture_Image</code>),
-      <code>microEggdrop_texture</code> and <code>microThrowing_texture</code> (textures <code>*_Img</code>)
-      are the windows of the car, egg drop and throwing mini-games.
+      <code>Supersnack_Texture.unity3d</code>: only the texture, its skin is in the client.
     </p>
   </section>
 
   <section>
     <h3>Quest Microgames</h3>
     <p>
-      These skins are for the games from the <code>Microgame</code> field of a quest file.
-      The pictures of a single quest are in the container of its NPC.
+      The skins of the games from the <code>Microgame</code> field of a quest file.
+      The pictures of one quest are in the container of its NPC.
       <br>
-      <code>MicroButtons_Texture</code> (texture <code>MicroButtons_Image</code>) is the buttons
-      of <code>SequenceMatcher</code> and <code>SequenceSimon</code>.
+      <code>MicroButtons_Texture</code>: the buttons of <code>SequenceMatcher</code> and <code>SequenceSimon</code>.
       <br>
-      <code>MicroTimingButtons_Texture</code> is the buttons of <code>BarMatch</code> and <code>Matcher</code>.
+      <code>MicroTimingButtons_Texture</code>: the buttons of <code>BarMatch</code> and <code>Matcher</code>.
       <br>
-      <code>MicroMatching_Texture</code> and <code>MicroMatchingIconRings_Texture</code> are the window
-      and the icon rings of <code>Matcher</code>.
+      <code>MicroMatching_Texture</code>, <code>MicroMatchingIconRings_Texture</code>: <code>Matcher</code>.
       <br>
-      <code>MicroSwapping_Texture</code> (texture <code>MicroSwapping</code>) is the window
-      of <code>SequenceMatcher</code>, the game with swapped cards.
+      <code>MicroSwapping_Texture</code>: <code>SequenceMatcher</code>, the swapped cards.
       <br>
-      <code>MicroSimon_Texture</code> is the window of <code>SequenceSimon</code>, the game with a repeated sequence.
+      <code>MicroSimon_Texture</code>: <code>SequenceSimon</code>, the repeated sequence.
       <br>
-      <code>SwapPuzzle_Texture</code> and <code>JigSaw_Texture</code> are the windows of <code>PuzzleGame</code>:
-      the rotated tiles (<code>PuzzleRotate</code>) and the jigsaw (<code>PuzzleJigSaw</code>).
+      <code>SwapPuzzle_Texture</code>: <code>PuzzleGame</code> with the rotated tiles (<code>PuzzleRotate</code>).
       <br>
-      <code>PuzzleJigsaw_Bitmap_001.png</code> is the shape of the jigsaw pieces.
+      <code>JigSaw_Texture</code>, <code>PuzzleJigsaw_Bitmap_001.png</code>:
+      <code>PuzzleGame</code> with the jigsaw (<code>PuzzleJigSaw</code>).
       <br>
-      <code>GoodJob_Texture</code> is the window after a won game.
+      <code>GoodJob_Texture</code>: the window after a won game.
     </p>
   </section>
 

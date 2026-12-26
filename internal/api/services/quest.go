@@ -18,13 +18,13 @@ type Quest struct {
 	ID         int              `json:"id"`
 	Container  w2.Dropdown      `json:"container"`
 	YardNPC    w2.Dropdown      `json:"yard_npc"`
+	Item       w2.Dropdown      `json:"item"`
 	Ordinal    int              `json:"ordinal"`
 	Name       w2.Field[string] `json:"name"`
 	Repeatable w2.Field[bool]   `json:"repeatable"`
 	XP         w2.Field[int]    `json:"xp"`
 	Coins      w2.Field[int]    `json:"coins"`
 	NPCPoints  w2.Field[int]    `json:"npc_points"`
-	Cooldown   w2.Field[int]    `json:"cooldown"`
 }
 
 func (s *Service) GetQuestGrid(ctx context.Context, req w2.GetGridRequest, npcID int) (w2.GetGridResponse[Quest], error) {
@@ -37,17 +37,19 @@ func (s *Service) GetQuestGrid(ctx context.Context, req w2.GetGridRequest, npcID
 			"(ac.gsfoid || ' - ' || ac.name) as container",
 			"q.yard_npc_id",
 			"yn.name as yard_npc_name",
+			"q.item_id",
+			"it.name as item_name",
 			"q.ordinal",
 			"q.name",
 			"q.xp",
 			"q.coins",
 			"q.npc_points",
-			"q.cooldown",
 			"q.repeatable",
 		},
 		Build: func(sb *sqlbuilder.SelectBuilder, opts w2db.GetGridBuildOptions) {
 			sb.Join("asset_container as ac", "ac.id = q.container_id")
 			sb.JoinWithOption(sqlbuilder.LeftJoin, "npc as yn", "yn.id = q.yard_npc_id")
+			sb.JoinWithOption(sqlbuilder.LeftJoin, "item as it", "it.id = q.item_id")
 			sb.Where(sb.EQ("q.npc_id", npcID), sb.IsNull("q.parent_id"))
 			if !opts.Counting {
 				sb.OrderByAsc("q.ordinal")
@@ -60,12 +62,13 @@ func (s *Service) GetQuestGrid(ctx context.Context, req w2.GetGridRequest, npcID
 				&record.Container.Text,
 				&record.YardNPC.ID,
 				&record.YardNPC.Text,
+				&record.Item.ID,
+				&record.Item.Text,
 				&record.Ordinal,
 				&record.Name,
 				&record.XP,
 				&record.Coins,
 				&record.NPCPoints,
-				&record.Cooldown,
 				&record.Repeatable,
 			)
 		},
@@ -80,13 +83,13 @@ func (s *Service) CreateQuest(ctx context.Context, req w2.SaveFormRequest[Quest]
 		Values: map[string]any{
 			"container_id": req.Record.Container.ID,
 			"yard_npc_id":  req.Record.YardNPC.ID,
+			"item_id":      req.Record.Item.ID,
 			"npc_id":       npcID,
 			"ordinal":      sqlbuilder.Buildf("(select coalesce(max(ordinal) + 1, 1) from quest where npc_id = %v)", npcID),
 			"name":         req.Record.Name,
 			"xp":           req.Record.XP.NotNull(),
 			"coins":        req.Record.Coins.NotNull(),
 			"npc_points":   req.Record.NPCPoints.NotNull(),
-			"cooldown":     req.Record.Cooldown.NotNull(),
 			"repeatable":   req.Record.Repeatable.NotNull(),
 		},
 	})
@@ -103,11 +106,11 @@ func (s *Service) UpdateQuest(ctx context.Context, req w2.SaveFormRequest[Quest]
 		Values: map[string]any{
 			"container_id": req.Record.Container.ID,
 			"yard_npc_id":  req.Record.YardNPC.ID,
+			"item_id":      req.Record.Item.ID,
 			"name":         req.Record.Name,
 			"xp":           req.Record.XP.NotNull(),
 			"coins":        req.Record.Coins.NotNull(),
 			"npc_points":   req.Record.NPCPoints.NotNull(),
-			"cooldown":     req.Record.Cooldown.NotNull(),
 			"repeatable":   req.Record.Repeatable.NotNull(),
 		},
 		Where: map[string]any{

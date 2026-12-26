@@ -333,15 +333,15 @@ func (s *Service) SellStoreItems(ctx context.Context, platform gsf.Platform, pla
 				join player as pl on pl.id = pi.player_id
 				join item as i on i.id = pi.item_id
 				join asset_container as ac on ac.id = i.container_id
-				left join player_item as attached on attached.parent_player_item_id = pi.id
-				left join player_maze as pm on pm.player_item_id = pi.id
-				left join player_item as placed on placed.player_maze_id = pm.id
 				where pl.gsfoid = ? and ac.gsfoid = ? and pi.player_maze_id is null and pi.parent_player_item_id is null
-				group by pi.id
 				order by
 					pi.player_avatar_outfit_id is not null,
-					count(distinct attached.id),
-					count(placed.id) > 0,
+					(select count(*) from player_item where parent_player_item_id = pi.id),
+					pi.id in (
+						select pm.player_item_id
+						from player_maze as pm
+						join player_item as placed on placed.player_maze_id = pm.id
+					),
 					pi.id desc
 				limit 1;
 			`, playerOID, storeItem.ObjectOID).Scan(&playerItemID, &playerItemOID, &itemID, &quantity)

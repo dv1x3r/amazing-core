@@ -46,9 +46,15 @@ func (s *Service) GetZoneBuildings(ctx context.Context, platform gsf.Platform, z
 	return buildings, nil
 }
 
-// GetPlayerBuildingStages returns the stages of the player by the building OID, a building without a record is at stage 0.
+// GetPlayerBuildingStages returns the stages of the player by the building OID, a building without a record is at its default stage.
 func (s *Service) GetPlayerBuildingStages(ctx context.Context, playerOID types.OID) (map[types.OID]int64, error) {
 	const op = "game.Service.GetPlayerBuildingStages"
+
+	var playerID int
+	err := s.store.DB().QueryRowContext(ctx, `select id from player where gsfoid = ?;`, playerOID).Scan(&playerID)
+	if err != nil {
+		return nil, wrap.IfErr(op, err)
+	}
 
 	type row struct {
 		buildingOID types.OID
@@ -56,14 +62,16 @@ func (s *Service) GetPlayerBuildingStages(ctx context.Context, playerOID types.O
 	}
 	stageRows, err := w2db.SelectContext(ctx, s.store.DB(), w2db.SelectOptions[row]{
 		Query: `
-			select ac.gsfoid, pb.stage
-			from player_building as pb
-			join player as pl on pl.id = pb.player_id
-			join building as b on b.id = pb.building_id
-			join asset_container as ac on ac.id = b.container_id
-			where pl.gsfoid = ?;
+			select
+				ac.gsfoid,
+				coalesce(
+					(select stage from player_building where building_id = b.id and player_id = ?),
+					b.default_stage
+				) as stage
+			from building as b
+			join asset_container as ac on ac.id = b.container_id;
 		`,
-		Args: []any{playerOID},
+		Args: []any{playerID},
 		Scan: func(rows *sql.Rows, r *row) error {
 			return rows.Scan(&r.buildingOID, &r.stage)
 		},

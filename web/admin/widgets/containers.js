@@ -423,7 +423,7 @@ function openContainerPackagePopup(event) {
   w2popup.open({
     title: 'Add Package',
     body: '<div id="popup-form" style="width: 100%; height: 100%;"></div>',
-    width: 600, height: 170, showMax: false, resizable: false,
+    width: 600, height: 180, showMax: false, resizable: false,
   })
     .then(() => form.render('#popup-form'))
     .close(() => form.destroy())

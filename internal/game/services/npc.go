@@ -66,18 +66,21 @@ func (s *Service) GetZoneNPCs(ctx context.Context, platform gsf.Platform, player
 			from npc as n
 			join zone as z on z.id = n.zone_id
 			join asset_container as zc on zc.id = z.container_id
-			left join quest as q on q.yard_npc_id = n.id
-			left join player_quest as pq on pq.quest_id = q.id
-				and pq.player_id = (select id from player where gsfoid = ?)
-				and pq.quest_state_id in (?, ?, ?, ?)
-			where zc.gsfoid = coalesce(?, zc.gsfoid) and (q.id is null or pq.id is not null)
-			group by n.id
+			where zc.gsfoid = coalesce(?, zc.gsfoid) and (
+				n.id not in (select yard_npc_id from quest where yard_npc_id is not null)
+				or n.id in (
+					select q.yard_npc_id
+					from player_quest as pq
+					join player as pl on pl.id = pq.player_id
+					join quest as q on q.id = pq.quest_id
+					where pl.gsfoid = ? and pq.quest_state_id in (?, ?, ?, ?)
+				)
+			)
 			order by n.id;
 		`,
 		Args: []any{
-			playerOID,
+			zoneOID, playerOID,
 			queststate.AVAILABLE, queststate.ACCEPTED, queststate.COMPLETED, queststate.STARTED,
-			zoneOID,
 		},
 		Scan: func(rows *sql.Rows, r *row) error {
 			return rows.Scan(&r.containerID, &r.zoneOID, &r.locked)
@@ -157,44 +160,45 @@ func (s *Service) GetNPCRelationships(ctx context.Context, playerOID types.OID, 
 	const op = "game.Service.GetNPCRelationships"
 	relationships, err := w2db.SelectContext(ctx, s.store.DB(), w2db.SelectOptions[types.NPCRelationship]{
 		Query: `
-			with level as (
-				select
-					id,
-					points as min_points,
-					lead(points) over (order by id) - 1 as max_points
-				from npc_relationship_level
-			)
 			select
 				pn.created_at,
 				pl.gsfoid,
 				ac.gsfoid,
-				lv.id,
 				pn.points,
 				pn.is_friend,
-				iif(lv.max_points is null, 0, lv.min_points),
-				coalesce(lv.max_points, pn.points)
+				(select coalesce(max(id), 1) from npc_relationship_level where points <= pn.points) as level,
+				(select coalesce(max(points), 0) from npc_relationship_level where points <= pn.points) as level_points,
+				(select min(points) from npc_relationship_level where points > pn.points) as next_level_points
 			from player_npc as pn
 			join player as pl on pl.id = pn.player_id
 			join npc as n on n.id = pn.npc_id
 			join asset_container as ac on ac.id = n.container_id
 			join zone as z on z.id = n.zone_id
 			join asset_container as zc on zc.id = z.container_id
-			join level as lv on pn.points between lv.min_points and coalesce(lv.max_points, pn.points)
 			where pl.gsfoid = ? and zc.gsfoid = coalesce(?, zc.gsfoid)
 			order by pn.id;
 		`,
 		Args: []any{playerOID, zoneOID},
 		Scan: func(rows *sql.Rows, r *types.NPCRelationship) error {
-			return rows.Scan(
+			var nextLevelPoints *int32
+			if err := rows.Scan(
 				&r.CreateDate,
 				&r.PlayerOID,
 				&r.NPCOID,
-				&r.Level,
 				&r.Points,
 				&r.Friend,
+				&r.Level,
 				&r.MinPoints,
-				&r.MaxPoints,
-			)
+				&nextLevelPoints,
+			); err != nil {
+				return err
+			}
+			if nextLevelPoints != nil {
+				r.MaxPoints = *nextLevelPoints - 1
+			} else {
+				r.MinPoints, r.MaxPoints = 0, r.Points
+			}
+			return nil
 		},
 	})
 	if relationships == nil {

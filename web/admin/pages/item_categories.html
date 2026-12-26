@@ -3,14 +3,17 @@
   <h2><i class="fa fa-circle-info"></i> Item Categories</h2>
 
   <p>
-    An item category defines what the client can do with an item: wear it, place it, or upgrade a house with it.
-    <br>
-    The client knows a category by its name, for an unknown name it takes the parent category.
+    A category defines what the client can do with an item: wear it, place it, or upgrade a house with it.
   </p>
 
-  <p>
-    All categories are included in <code>GetCMSItemCategories</code> message.
-    Only <code>public</code> categories are included in <code>GetPublicItemCategories</code> message.
-  </p>
+  <section>
+    <h3>Fields</h3>
+    <p>
+      <b>Category Name</b>: the client knows a category by its name, for an unknown name it takes the parent.
+      <br>
+      <b>Public</b>: the category is sent at the registration of a new player, in <code>GetPublicItemCategories</code>.
+      After the login the client gets all categories, in <code>GetCMSItemCategories</code>.
+    </p>
+  </section>
 
 </div>

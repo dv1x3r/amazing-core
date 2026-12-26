@@ -2,78 +2,80 @@
 
   <h2>Welcome to the Amazing Core Dashboard!</h2>
 
-  <p>
-    This CMS dashboard allows you to inspect and configure your Amazing Core server.
-  </p>
-
   <section>
     <h3>Assets</h3>
     <p>
-      <b>Asset</b> describes a cache file: a Unity asset bundle, treenode, json, image, or audio file.
+      <b>Asset Files</b>: the cache files in <code>blob.db</code>, served by the built-in CDN.
+      Import them first, then the assets.
       <br>
-      <b>Asset Container</b> is a group of assets. It can contain multiple assets and/or asset packages.
+      <b>Assets</b>: the names and types of the files: Unity bundles, treenodes, JSON, images and audio.
       <br>
-      <b>Asset Package</b> is an asset container that is referenced by another asset container.
+      <b>Asset Containers</b>: groups of assets, every zone, NPC, quest and item has one.
+      A package is a container inside another one.
       <br>
-      <b>Asset File</b> is the cache file itself in <code>blob.db</code>, served by the built-in CDN.
-      Import the files first, then the assets from them.
-      <br>
-      <b>Site Frame</b> is the root asset container with the core assets, such as the camera and shaders.
+      <b>Site Frame</b>: the container with the files the client needs in every zone.
     </p>
     <p>
-      A container row has the Windows asset and the optional OSX asset,
-      the OSX client gets the Windows one when there is none.
+      A container row has a Windows asset and an optional OSX one.
+      Without it the OSX client gets the Windows one.
       <br>
       The Windows client (Unity 5.3.6p8) loads the <code>StandaloneWindows</code>,
       <code>StandaloneWindows64</code> and <code>WebPlayerStreamed</code> 5.3 builds.
-      The <code>StandaloneOSX</code> builds render magenta on Windows,
-      the 3.x builds do not load and should be converted.
+      The <code>StandaloneOSX</code> builds are magenta on Windows, the 3.x builds do not load and need a conversion.
     </p>
   </section>
 
   <section>
     <h3>World</h3>
     <p>
-      <b>Zones</b> are the maps with their scene and spawn points.
+      <b>Zones</b>: the maps with their scene and spawn points.
       <br>
-      <b>Buildings</b> are the NPC shops and areas of the zones, every player has their own stage of each.
+      <b>Buildings</b>: the shops and areas of the zones, every player has their own stage of each.
       <br>
-      <b>NPCs</b> are placed in the zones, each has its own asset container.
+      <b>NPCs</b>: placed in the zones, with their stores.
       <br>
-      <b>Quests</b> are offered by the NPCs, with their steps and rules.
+      <b>Quests</b>: offered by the NPCs, with their steps and rules.
+    </p>
+  </section>
+
+  <section>
+    <h3>Activities</h3>
+    <p>
+      <b>Wheel Prizes</b>: the prizes of Karma's Wheel.
       <br>
-      <b>Wheel Prizes</b> are the prizes of Karma's Wheel in Spring Bay.
+      <b>Fishing</b>: the fish and their chances.
     </p>
   </section>
 
   <section>
     <h3>Items</h3>
     <p>
-      <b>Items</b> are everything a player can own, wear or place: clothing, furniture, houses, pets.
+      <b>Items</b>: everything a player can own, wear or place.
       <br>
-      <b>Item Categories</b> define what the client can do with an item.
+      <b>Item Categories</b>: what the client can do with an item.
       <br>
-      <b>Store Themes</b> are the World Shop categories.
+      <b>Store Themes</b>: the categories of the World Shop.
     </p>
   </section>
 
   <section>
     <h3>Players</h3>
     <p>
-      <b>Players</b> manage the player records with their avatars, outfits, items, mazes, NPC relationships, building stages and quests.
+      <b>Players</b>: the accounts with their avatars, outfits, items, mazes,
+      NPC relationships, building stages and quests.
       <br>
-      <b>Avatars</b> are the Zings a player can have.
+      <b>Avatars</b>: the Zings a player can have.
       <br>
-      <b>Random Names</b> are the name parts for the player name generation.
+      <b>Random Names</b>: the parts of the Zing and family names.
     </p>
   </section>
 
   <section>
     <h3>Tools</h3>
     <p>
-      <b>Log Watcher</b> provides a watcher to monitor and analyze game requests in real time.
+      <b>Log Watcher</b>: the game requests in real time.
       <br>
-      <b>SQL Explorer</b> provides direct access to <code>core.db</code>, along with a few example queries.
+      <b>SQL Explorer</b>: queries to <code>core.db</code>, with a few examples.
     </p>
   </section>
 

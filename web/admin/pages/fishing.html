@@ -1,0 +1,45 @@
+<div class="w2ui-reset page">
+
+  <h2><i class="fa fa-circle-info"></i> Fishing</h2>
+
+  <section>
+    <h3>Fields</h3>
+    <p>
+      <b>Fish</b>: an item. The first <code>Text</code> of its container is the fish config,
+      the first <code>Images</code> is the picture in the reward window.
+      <br>
+      <b>Rarity</b>: shown when the fish is caught, it does not change the chance.
+      <br>
+      <b>Chance</b>: compared with the other fish of the same water, 20 is caught twice as often as 10,
+      0 is never caught. Every water needs at least one fish with a chance, the game does not start without it.
+    </p>
+  </section>
+
+  <section>
+    <h3>Waters</h3>
+    <p>
+      The zone has only four waters: river, ocean, pond and swamp.
+      Each one is a quest of Bobbin & Sinker named <code>Activity.Fishing.*</code>, do not rename it.
+      <br>
+      Its rewards are given for every caught fish.
+      <br>
+      The pictures are <code>Images</code> of the quest container:
+      one with <code>background</code> and one with <code>foreground</code> in the <code>res_name</code>.
+      <br>
+      <code>Treenode</code> is the color of the fish.
+    </p>
+  </section>
+
+  <section>
+    <h3>Fishing Rods</h3>
+    <p>
+      The player equips a rod item and clicks the water.
+      <br>
+      A rod is with <code>Clothing</code> and <code>Fishing</code> categories and the <code>RightHand</code> slot.
+      The first <code>Text</code> of its container has <code>LineStrength</code> and <code>ReelStrength</code>.
+      <br>
+      Bobbin & Sinker must sell at least one item, the reward window does not open without it.
+    </p>
+  </section>
+
+</div>

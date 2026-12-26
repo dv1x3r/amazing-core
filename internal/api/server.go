@@ -141,6 +141,10 @@ func NewServer(logger *slog.Logger, handler *routes.Handler, store db.Store) *Se
 	v1.HandleFunc("POST /wheel/prize/form", errorHandler(handler.PostWheelPrizeForm))
 	v1.HandleFunc("POST /wheel/prize/remove", errorHandler(handler.PostWheelPrizeRemove))
 
+	v1.HandleFunc("GET /fish/grid", errorHandler(handler.GetFishGrid))
+	v1.HandleFunc("POST /fish/form", errorHandler(handler.PostFishForm))
+	v1.HandleFunc("POST /fish/remove", errorHandler(handler.PostFishRemove))
+
 	v1.HandleFunc("GET /oidtype/dropdown", errorHandler(handler.GetOIDTypeDropdown))
 
 	v1.HandleFunc("GET /player/grid", errorHandler(handler.GetPlayerGrid))

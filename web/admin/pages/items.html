@@ -3,36 +3,54 @@
   <h2><i class="fa fa-circle-info"></i> Items</h2>
 
   <p>
-    An item is everything a player can own, wear or place: clothing, furniture, houses, pets.
+    Everything a player can own, wear or place: clothing, furniture, houses, pets.
   </p>
 
-  <p>
-    Items may have multiple categories and acceptable avatar slots assigned.
-  </p>
+  <section>
+    <h3>Fields</h3>
+    <p>
+      <b>Categories</b>, <b>Acceptable Slots</b>: an item can have several of them. The slots are where a Zing wears it.
+      <br>
+      <b>Store Theme</b>: the place in the World Shop, an item without it is not sold there.
+      The items of an NPC store are set on the <b>NPCs</b> page.
+    </p>
+  </section>
 
-  <p>
-    An item with a store theme is sold in the World Shop in that theme, every NPC store sells all items.
-  </p>
+  <section>
+    <h3>Houses</h3>
+    <p>
+      A house needs the <code>Yard</code>, <code>House</code> and <code>HouseCategory</code> categories
+      and an <b>Interior Container</b>.
+      <br>
+      The interior needs <code>Scene_Unity3D</code> with the <code>Main_Scene</code> group and <code>EmptyScene</code>.
+      The scene is the <code>Interior_N</code> of the house <code>Text</code> treenode.
+      <br>
+      A bought house gets its interior, a house given on the <b>Players</b> page too.
+      A house from a quest or the wheel has none.
+    </p>
+  </section>
 
-  <p>
-    A house has the <code>Yard</code>, <code>House</code> and <code>HouseCategory</code> categories
-    and an <b>Interior Container</b>: a bought house gets its interior maze with this container as the home theme.
-    The <code>Scene_Unity3D</code> of the interior is the <code>Interior_N</code> of the house <code>Text</code> treenode,
-    its group is <code>Main_Scene</code>, with <code>EmptyScene</code> next to it.
-    A house given to a player on the <b>Players</b> page gets its interior maze too.
-  </p>
+  <section>
+    <h3>House Upgrades</h3>
+    <p>
+      An upgrade is an item with the <code>Upgrade</code> category, <b>Upgrade Of</b> is the house and
+      <b>Upgrade Stage</b> is the <code>Stage_N</code> of the house treenode.
+      <br>
+      Only the house sells its upgrades. The stage of a house is the number of upgrades attached to it.
+      <br>
+      The house container has the models and the icons of every stage,
+      the interior container has the next interiors in the <code>Locked</code> group.
+    </p>
+  </section>
 
-  <p>
-    The yard and the house interiors of a player are on the <b>Mazes</b> tab of the <b>Players</b> page.
-    The placement of the player items (<b>Placed In</b>, <b>Position</b>, <b>Attached To</b>, <b>Mount</b>) is changed by the game only.
-  </p>
-
-  <p>
-    An item with the <code>Upgrade</code> category is the <b>Upgrade Of</b> a house to the <b>Upgrade Stage</b>
-    (<code>Stage_N</code> of the house treenode). The house sells its next upgrades in <code>GetStoreItems</code>,
-    the stage of a house is the number of upgrades attached to it.
-    The house container has the models and the exterior icons of every stage,
-    the interior container has the interiors of the next stages in the <code>Locked</code> group.
-  </p>
+  <section>
+    <h3>Player Items</h3>
+    <p>
+      The yard and the interiors of a player are in <b>Players</b>, <b>Mazes</b>.
+      <br>
+      <b>Placed In</b>, <b>Position</b>, <b>Attached To</b> and <b>Mount</b>
+      of a player item are changed by the game.
+    </p>
+  </section>
 
 </div>

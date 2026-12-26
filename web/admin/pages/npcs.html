@@ -2,68 +2,71 @@
 
   <h2><i class="fa fa-circle-info"></i> NPCs</h2>
 
-  <p>
-    An NPC is a rule container (asset container with rule metadata and flags) placed in a zone.
-  </p>
-
   <section>
     <h3>Asset Container</h3>
     <p>
-      <code>NPCsDownloader</code> spawns an NPC only when its asset container has all of these assets.
-      Without one of them the NPC is skipped. An asset that fails to download leaves the zone loading screen hanging.
+      The client skips an NPC without one of these four assets.
+      When one of them does not download, the zone loading never ends.
       <br>
-      <code>Prefab_Unity3D</code> with the <code>3D Prefab</code> group is the NPC model.
-      Its <code>res_name</code> is the NPC name, and it must be the CMS name <code>NPC_&lt;Name&gt;</code>.
+      <code>Prefab_Unity3D</code> with the <code>3D Prefab</code> group:
+      the model, <code>res_name</code> is <code>NPC_&lt;Name&gt;</code>.
       <br>
-      <code>Location_Unity3D</code> is a prefab with the spawn position. With several locations, the client picks
-      <code>SpawnPoint_&lt;n&gt;</code>, then <code>SpawnPoint_Default</code>, then the first one.
+      <code>Location_Unity3D</code>: the position.
+      From several ones the client takes <code>SpawnPoint_&lt;n&gt;</code>,
+      then <code>SpawnPoint_Default</code>, then the first one.
       <br>
-      <code>Text</code> is the NPCAnimations treenode (idle animations, emotes and chat bubbles).
+      <code>Text</code>: the NPCAnimations treenode, the animations, emotes and chat bubbles.
       <br>
-      <code>Relationship_Text</code> is the NPCRelationships treenode (relationship levels).
+      <code>Relationship_Text</code>: the NPCRelationships treenode, the relationship levels.
     </p>
+  </section>
+
+  <section>
+    <h3>Optional Assets</h3>
     <p>
-      Optional assets:
-      <code>Localized_Data</code> is the JSON with the name label, <code>FacePlayer</code>, <code>AllowTasks</code>,
-      <code>Size</code> and <code>ScreenOffset</code>.
-      <code>LocalizedText</code> has the store phrases of the NPC.
-      <code>Config_Text</code> and <code>Images</code> are the store skin.
-      <code>Intro_Unity3D</code> is spawned with the NPC while Spring Bay is locked.
+      <code>Localized_Data</code>: the JSON with the name label,
+      <code>FacePlayer</code>, <code>AllowTasks</code>, <code>Size</code> and <code>ScreenOffset</code>.
       <br>
-      <code>NPC_&lt;Name&gt;.png</code> in <code>Images</code> is the portrait for the Skills List and the quest windows,
-      the client looks it up by this name. Add it to the <b>Site Frame</b> too, to see it in every zone.
+      <code>LocalizedText</code>: the store phrases.
       <br>
-      A picture with <code>JournalIcon</code> in its name is the portrait in the friends list of the journal.
+      <code>Config_Text</code>, <code>Images</code>: the store skin.
       <br>
-      <code>Prefab_Unity3D</code> with the <code>2D Sprite</code> group is the icon for the <b>Recipes</b> tab of the crafting window,
-      only NPCs with it are listed there. The window opens with a click on a placed item of the <code>Crafting</code> category.
+      <code>Intro_Unity3D</code>: shown with the NPC while Spring Bay is locked.
       <br>
-      Any other file is found by its name, like a <b>Site Frame</b> file, but only after the zone of the NPC is loaded:
-      the pictures of the mini games in the quests of the NPC (<code>pict&lt;n&gt;.png</code>, <code>time&lt;n&gt;_texture</code>)
-      and the wheel of Karma.
+      <code>NPC_&lt;Name&gt;.png</code>: the portrait in the Skills List and the quest windows.
+      Add it to the <b>Site Frame</b> too, to see it in every zone.
+      <br>
+      <code>*JournalIcon*</code>: the portrait in the friends list of the journal.
+      <br>
+      <code>Prefab_Unity3D</code> with the <code>2D Sprite</code> group:
+      the icon in the <b>Recipes</b> tab, only NPCs with it are listed there.
+      The window opens with a click on a placed item of the <code>Crafting</code> category.
+      <br>
+      <code>pict&lt;n&gt;.png</code>, <code>time&lt;n&gt;_texture</code>:
+      the pictures of the mini games in the quests of the NPC.
+      <br>
+      The client finds these and any other files by the name, but only after the zone of the NPC is loaded.
     </p>
   </section>
 
   <section>
     <h3>Fields</h3>
     <p>
-      The client reads only the zone, the locked flag and the asset map of an NPC.
+      <b>Zone</b>: the NPCs of the home yard are in the <code>HardCodedZoneId (4, 16, 0, 2937912)</code> zone.
+      They are shown only in the player's own yard, and only when unlocked.
+      The <b>Yard NPC</b> of a quest is there only during it, see <b>Quests</b>.
       <br>
-      <b>Zone</b>: home yard NPCs belong to the <code>HardCodedZoneId (4, 16, 0, 2937912)</code> zone,
-      and are shown only in the player's own yard, and only when unlocked.
-      The <b>Yard NPC</b> of a quest is shown only during it, see <b>Quests</b>.
-      <br>
-      <b>Locked</b>: a locked NPC shows the members-only icon and offers no quests.
+      <b>Locked</b>: the NPC shows the members-only icon and offers no quests.
     </p>
   </section>
 
   <section>
     <h3>Store Items</h3>
     <p>
-      The items the selected NPC sells. House upgrades are sold only by the house, an NPC store skips them.
+      The NPC has a store only with at least one item and a <code>LocalizedText</code>,
+      the store window breaks without the phrases.
       <br>
-      An NPC has a store only with at least one item and a <code>LocalizedText</code> asset,
-      the client breaks the store window without the phrases.
+      House upgrades are not sold here, only by the house.
     </p>
   </section>
 

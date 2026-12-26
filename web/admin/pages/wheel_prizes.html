@@ -3,76 +3,67 @@
   <h2><i class="fa fa-circle-info"></i> Wheel Prizes</h2>
 
   <p>
-    The prizes of Karma's Wheel in Spring Bay. The files of the wheel are in the <code>NPC Karma</code> container.
+    The prizes of Karma's Wheel in Spring Bay.
   </p>
 
   <section>
     <h3>Rules</h3>
     <p>
-      A player gets a spin every 5 minutes and can have up to 3 of them.
-      The spins are counted from the <b>Wheel Timer Start</b> in the Details tab of the Players page,
-      clear it to give the player all 3 spins.
+      A player gets a spin every 5 minutes and can have up to 3.
+      To give all of them clear <b>Wheel Timer Start</b>: <b>Players</b>, <b>Details</b>.
       <br>
-      The wheel has 10 sectors, the client picks one at random. The player wins the prize of the lowest layer left in it,
-      every prize once. A sector without prizes is a free spin.
+      The wheel has 10 sectors, the client picks one at random.
+      <br>
+      The player wins the prize of the lowest layer left in the sector, every prize once.
+      A sector without prizes is a free spin.
       <br>
       When fewer than 5 sectors have prizes left, the wheel is full again and starts from layer 1.
-      Prizes in fewer than 5 sectors make it full after every win, so the next layers never come.
+      Put prizes in at least 5 sectors, or the next layers never come.
     </p>
   </section>
 
   <section>
     <h3>Fields</h3>
     <p>
-      <b>Icon</b>: the picture of the sector. Without it the sector is empty in the game, but the prize is given.
+      <b>Item</b>, <b>Coins</b>, <b>XP</b>: a prize is only one of them. Do not use a house, it has no interior.
       <br>
-      <b>Item</b>, <b>Coins</b>, <b>XP</b>: a prize is only one of them.
+      <b>Icon</b>: the picture of the sector. Without it the sector looks empty, but the prize is given.
     </p>
   </section>
 
   <section>
     <h3>Pictures</h3>
     <p>
-      The amounts are drawn on the pictures, only these ones exist:
-    </p>
-    <p>
-      <b>Coins</b>
+      Only these amounts have a picture:
       <br>
-      Layer 1: 25, 50, 75, 100, 125
+      Layer 1: 25, 50, 75, 100, 125 coins or 25, 35 XP
       <br>
-      Layer 2: 50, 100, 150, 200, 250
+      Layer 2: 50, 100, 150, 200, 250 coins or 50, 65 XP
       <br>
-      Layer 3: 100, 200, 300, 400, 500
-    </p>
-    <p>
-      <b>XP</b>
-      <br>
-      Layer 1: 25, 35
-      <br>
-      Layer 2: 50, 65
-      <br>
-      Layer 3: 100, 125
+      Layer 3: 100, 200, 300, 400, 500 coins or 100, 125 XP
     </p>
     <p>
       They are <code>Images</code> of the <code>NPC Karma</code> container:
-      <code>MONEY-&lt;layer&gt;-&lt;coins&gt;</code>, <code>EXPERIENCE-&lt;layer&gt;-&lt;xp&gt;</code> and <code>FreeSpin</code>.
+      <code>MONEY-&lt;layer&gt;-&lt;coins&gt;</code>, <code>EXPERIENCE-&lt;layer&gt;-&lt;xp&gt;</code>
+      and <code>FreeSpin</code>.
       <br>
-      The picture of an item is in the container of the item, <code>Images</code> with the <code>Wheel Icon</code> group.
-      The prize window shows the picture of the item without a group.
-      <br>
-      A house from the wheel has no interior, do not use it as a prize.
+      The picture of an item is in its container, <code>Images</code> with the <code>Wheel Icon</code> group.
+      The prize window shows the one without a group.
     </p>
   </section>
 
   <section>
-    <h3>Window and voice</h3>
+    <h3>Window and Voice</h3>
     <p>
-      <code>KarmasWheel_Layout.txt</code> is the wheel window,
-      <code>KarmasWheel_Texture.txt</code> and <code>KarmasWheel_Texture.png</code> are its skin.
+      These files are in the <code>NPC Karma</code> container too.
       <br>
-      <code>fanfare.unity3d</code> is the win sound.
+      <code>KarmasWheel_Layout.txt</code>: the window.
       <br>
-      <code>DIAG_SPZ_Karma_&lt;phrase&gt;&lt;n&gt;.unity3d</code> are the phrases of Karma,
+      <code>KarmasWheel_Texture.txt</code>, <code>KarmasWheel_Texture.png</code>: its skin.
+      <br>
+      <code>fanfare.unity3d</code>: the win sound.
+      <br>
+      <code>DIAG_SPZ_Karma_*.unity3d</code>: the phrases of Karma,
       <code>Free_Spin1</code>, <code>Good_Prize5</code> and <code>Grand_Prize3</code> are not in the cache.
     </p>
   </section>

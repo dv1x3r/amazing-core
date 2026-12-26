@@ -3,96 +3,93 @@
   <h2><i class="fa fa-circle-info"></i> Quests</h2>
 
   <p>
-    A quest is offered by an NPC: a story quest or a job.
-    <br>
-    The quests come from the game cache, a quest with a missing part in the cache is not added.
+    The quests come from the game cache, a quest with a missing part is not added.
   </p>
-
-  <section>
-    <h3>Asset Container</h3>
-    <p>
-      <code>Treenode</code> is the quest definition: texts, audio, task type, items and finish rules.
-      <br>
-      The prop from <code>Attach_Asset</code> is held by the player during the task,
-      its <code>res_name</code> must match.
-      <code>tool011</code> (the watering can) is a template value in most quests, add it only to the quests about water.
-      <br>
-      A quest with the <code>minigame</code> task type also needs the scene of the game:
-      <code>Scene_Unity3D</code> with the <code>Main_Scene</code> group, e.g. <code>Scene_CarGame</code>.
-      Without it the loading screen never ends.
-      <br>
-      The EggDrop game also needs the <code>Bucket</code> prefab,
-      the throwing game needs a <code>*_Throwing_Toss</code> prefab, the object to throw.
-    </p>
-  </section>
-
-  <section>
-    <h3>Items</h3>
-    <p>
-      Every item in the quest definition has <code>gsfoid</code> and <code>Item_Asset</code>.
-      <br>
-      <code>gsfoid</code> is the OID of the <b>Quest Item</b> container,
-      <code>Item_Asset</code> is the <code>res_name</code> of the item bundle in it.
-      <br>
-      The item icon goes to the same container as <code>&lt;Item_Asset&gt;.icon.png</code>,
-      without the <code>.unity3d</code> of <code>Item_Asset</code>.
-      An item without an icon in the cache has none. <code>*_delivery</code> items show the NPC portrait instead.
-      <br>
-      The item names <code>&lt;Item_Asset&gt;_info</code> are not found in the cache.
-      <br>
-      The items spawn at the zone spawn points, see <b>Zones</b>.
-    </p>
-  </section>
 
   <section>
     <h3>Fields</h3>
     <p>
-      <b>Order</b>: an NPC offers one quest at a time in the grid order, each until it is completed.
+      The NPC offers its quests one by one in the grid order.
       <br>
-      <b>Repeatable</b>: off for story quests, they are completed once.
-      When every quest of the NPC is completed, it offers the repeatable ones again,
-      the one completed longest ago first.
+      <b>Repeatable</b>: when every quest of the NPC is completed, it offers these again,
+      the one completed longest ago first. Off for story quests.
       <br>
-      <b>Yard NPC</b>: the NPC from <code>Teleport_To_NPC_For_Reward</code>,
-      it stands in the home yard only while the player has the quest open.
+      <b>Yard NPC</b>: the NPC from <code>Teleport_To_NPC_For_Reward</code> of the quest file,
+      it stands in the home yard only during the quest.
       <br>
-      <b>XP</b>, <b>Coins</b> and <b>NPC Points</b> are the rewards for completing the quest,
-      a repeated quest gives them again.
+      <code>Activity.*</code>: the quests of <b>Fishing</b>, do not rename them.
+      The client starts them by the name, the NPC does not offer them.
       <br>
-      The player level comes from the XP and the <code>experience_level</code> table: a level and the XP it starts from.
-      The client shows no level above <code>MaxXPLevel</code> of <code>GameConfig.txt</code> in the journal.
+      <b>XP</b>, <b>Coins</b>, <b>NPC Points</b>, <b>Item</b>: the rewards, a repeated quest gives them again.
+      Do not use a house, it has no interior.
+    </p>
+  </section>
+
+  <section>
+    <h3>Levels</h3>
+    <p>
+      The player level comes from the XP and the <code>experience_level</code> table.
+      The journal shows no level above <code>MaxXPLevel</code> of <code>GameConfig.txt</code>.
       <br>
-      The level with an NPC comes from the player points in <b>Players</b>, <b>NPCs</b>
-      and the <code>npc_relationship_level</code> table.
-      The client has names and greetings for 7 levels.
+      The level with an NPC comes from the points in <b>Players</b>, <b>NPCs</b>
+      and the <code>npc_relationship_level</code> table. The client has names and greetings for 7 levels.
+    </p>
+  </section>
+
+  <section>
+    <h3>Asset Container</h3>
+    <p>
+      <code>Treenode</code>: the quest file with the texts, audio, task type and items.
       <br>
-      <b>Cooldown</b>: seconds the NPC offers no quest after this one is completed.
+      <code>Attach_Asset</code> of the quest file is the prop in the hand, the <code>res_name</code> must be the same.
+      Most files have <code>tool011</code> (the watering can) there, add it only to the quests about water.
+      <br>
+      A <code>minigame</code> quest needs the scene of the game,
+      <code>Scene_Unity3D</code> with the <code>Main_Scene</code> group, e.g. <code>Scene_CarGame</code>.
+      The loading never ends without it.
+      <br>
+      The egg drop game also needs a <code>Bucket</code>,
+      the throwing game a <code>*_Throwing_Toss</code>, the object to throw.
+    </p>
+  </section>
+
+  <section>
+    <h3>Quest Items</h3>
+    <p>
+      An item of the quest file is a <b>Quest Item</b> container with the same <code>gsfoid</code>.
+      <br>
+      The container has the model named as <code>Item_Asset</code>
+      and the icon <code>&lt;Item_Asset&gt;.icon.png</code>,
+      without the <code>.unity3d</code> of <code>Item_Asset</code>.
+      <code>*_delivery</code> items show the portrait of the NPC instead.
+      <br>
+      The names of the items (<code>&lt;Item_Asset&gt;_info</code>) are not in the cache.
+      <br>
+      The items appear at the spawn points of the zone, see <b>Zones</b>.
     </p>
   </section>
 
   <section>
     <h3>Steps</h3>
     <p>
-      In a quest with steps the NPC dialog comes from the quest,
-      then the client plays the steps one by one in the grid order, without a dialog.
+      The dialog is in the quest, the client plays the steps after it one by one in the grid order.
+      The last step completes the quest.
       <br>
-      A step is a quest definition without texts. The cache does not link it to the parent,
-      the steps are found by the OID right after the parent.
-      <br>
-      The quest is completed when its last step is completed.
+      A step is a separate quest file with an empty <code>Task_Title</code>.
+      It does not say which quest it belongs to, look at the NPC, the items and the voices in it.
     </p>
   </section>
 
   <section>
     <h3>Rules</h3>
     <p>
-      The <b>Quest Item</b> containers and amounts the player collects, the server completes the quest
-      when every amount is collected. A quest without rules and steps is never completed.
+      The items to collect, the quest is completed with all of them.
       <br>
-      The rules of a step are shown when the step is selected, a quest with steps has no rules.
+      The amount must be the same as <code>Item_Collect_Amount</code> of the quest file, the client shows that one.
       <br>
-      The amount repeats <code>Item_Collect_Amount</code> of the quest definition: the client shows its own amounts,
-      keep them the same.
+      A quest without rules and steps is never completed.
+      <br>
+      A quest with steps has no rules, its steps have them: select a step to see them.
     </p>
   </section>
 
@@ -101,9 +98,9 @@
     <p>
       The quest windows need <code>EmptyScene</code> in the zone and the UI skins in the site frame.
       <br>
-      A click on the NPC during its task shows "task in progress".
+      A click on the NPC during its quest shows "task in progress".
       <br>
-      <b>Cancel</b> on the job frame abandons the task, the NPC offers it again.
+      <b>Cancel</b> on the job frame abandons the quest, the NPC offers it again.
     </p>
   </section>
 
