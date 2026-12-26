@@ -58,7 +58,10 @@ func (h *Handler) PostStoreThemeRemove(w http.ResponseWriter, r *http.Request) e
 	if err != nil {
 		return wrap.WithHTTPStatus(err, http.StatusBadRequest)
 	}
-	if err := h.svc.DeleteStoreThemes(r.Context(), req); err != nil {
+	err = h.svc.DeleteStoreThemes(r.Context(), req)
+	if errors.Is(err, services.ErrStoreThemeInUse) {
+		return wrap.WithHTTPStatus(err, http.StatusConflict)
+	} else if err != nil {
 		return err
 	}
 	return w2.NewSuccessResponse().Write(w, http.StatusOK)

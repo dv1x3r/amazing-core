@@ -2,9 +2,7 @@ package services
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 
@@ -45,13 +43,13 @@ func (s *Service) ExtractFiles(ctx context.Context, options ExtractOptions) (*Ex
 		}
 
 		cacheFilePath := filepath.Join(options.ExtractPath, cdnid)
-		if err := writeToDisk(cacheFilePath, blob); err != nil {
+		if err := os.WriteFile(cacheFilePath, blob, 0o644); err != nil {
 			return nil, wrap.IfErr(op, fmt.Errorf("cdnid: %s, err: %w", cdnid, err))
 		}
 
 		if options.ExtractMetadata && len(metadata) > 0 {
 			metadataFilePath := filepath.Join(options.ExtractPath, cdnid+".meta.json")
-			if err := writeToDisk(metadataFilePath, metadata); err != nil {
+			if err := os.WriteFile(metadataFilePath, metadata, 0o644); err != nil {
 				return nil, wrap.IfErr(op, fmt.Errorf("cdnid: %s, err: %w", cdnid, err))
 			}
 		}
@@ -69,14 +67,4 @@ func (s *Service) ExtractFiles(ctx context.Context, options ExtractOptions) (*Ex
 	)
 
 	return result, nil
-}
-
-func writeToDisk(filePath string, content []byte) error {
-	info, err := os.Stat(filePath)
-	if err == nil && info.IsDir() {
-		return fmt.Errorf("%s is a directory", filePath)
-	} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	return os.WriteFile(filePath, content, 0o644)
 }

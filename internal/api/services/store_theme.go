@@ -15,6 +15,7 @@ import (
 
 var (
 	ErrStoreThemeExists           = errors.New("store theme with the same container already exists")
+	ErrStoreThemeInUse            = errors.New("store theme still has subcategories and cannot be removed")
 	ErrStoreThemeCyclicDependency = errors.New("circular dependency detected (A -> B -> A)")
 )
 
@@ -110,33 +111,36 @@ func (s *Service) CreateStoreTheme(ctx context.Context, req w2.SaveFormRequest[S
 
 func (s *Service) UpdateStoreTheme(ctx context.Context, req w2.SaveFormRequest[StoreTheme]) error {
 	const op = "api.Service.UpdateStoreTheme"
-	err := w2db.WithinTransactionContext(ctx, s.store.DB(), func(ctx context.Context, tx *sql.Tx) error {
-		_, err := w2db.UpdateContext(ctx, tx, w2db.UpdateOptions{
-			Update: "store_theme",
-			Values: map[string]any{
-				"container_id": req.Record.Container.ID,
-				"parent_id":    req.Record.Parent.ID,
-				"ordinal":      req.Record.Ordinal,
-			},
-			Where: map[string]any{
-				"id": req.Record.ID,
-			},
-		})
-		if s.store.IsErrConstraintUnique(err) {
-			return ErrStoreThemeExists
-		} else if err != nil {
-			return err
-		}
+	tx, err := s.store.DB().BeginTx(ctx, nil)
+	if err != nil {
+		return wrap.IfErr(op, err)
+	}
+	defer tx.Rollback()
 
-		if cycle, err := s.hasStoreThemeCycle(ctx, tx, req.Record.ID); err != nil {
-			return err
-		} else if cycle {
-			return ErrStoreThemeCyclicDependency
-		}
-
-		return nil
+	_, err = w2db.UpdateContext(ctx, tx, w2db.UpdateOptions{
+		Update: "store_theme",
+		Values: map[string]any{
+			"container_id": req.Record.Container.ID,
+			"parent_id":    req.Record.Parent.ID,
+			"ordinal":      req.Record.Ordinal,
+		},
+		Where: map[string]any{
+			"id": req.Record.ID,
+		},
 	})
-	return wrap.IfErr(op, err)
+	if s.store.IsErrConstraintUnique(err) {
+		return ErrStoreThemeExists
+	} else if err != nil {
+		return wrap.IfErr(op, err)
+	}
+
+	if cycle, err := s.hasStoreThemeCycle(ctx, tx, req.Record.ID); err != nil {
+		return wrap.IfErr(op, err)
+	} else if cycle {
+		return ErrStoreThemeCyclicDependency
+	}
+
+	return wrap.IfErr(op, tx.Commit())
 }
 
 func (s *Service) DeleteStoreThemes(ctx context.Context, req w2.RemoveGridRequest) error {
@@ -145,6 +149,9 @@ func (s *Service) DeleteStoreThemes(ctx context.Context, req w2.RemoveGridReques
 		From:    "store_theme",
 		IDField: "id",
 	})
+	if s.store.IsErrConstraintTrigger(err) {
+		return ErrStoreThemeInUse
+	}
 	return wrap.IfErr(op, err)
 }
 

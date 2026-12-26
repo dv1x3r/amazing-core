@@ -20,7 +20,7 @@ An initial squashed migration (`data/sql/core_db/base.sql`) includes both schema
 Use `data/sql/core_db/squash.sh` to squash update migrations into `base.sql`.
 It is applied only to a new database, so an existing `core.db` has to be deleted after a squash.
 
-Files under `data/sql/queries/` are named example SQL queries available to the admin dashboard`s SQL Explorer.
+Files under `data/sql/queries/` are named example SQL queries available to the admin dashboard's SQL Explorer.
 
 ### blob.db
 
@@ -28,7 +28,7 @@ Files under `data/sql/queries/` are named example SQL queries available to the a
 
 A separate SQLite database storing the **raw binary content** of game asset files.
 
-Downloaded on startup if `blob.download = true` and the database is missing.
+Downloaded on startup if `storage.blob.download` is `true` and the database is missing.
 
 When a client requests `/cdn/{cdnid}`, the server fetches the `blob` column for that `cdnid`.
 It loads the whole file (up to 116 MB) into memory for every request.

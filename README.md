@@ -100,7 +100,8 @@ internal/
 ├── api/       - http server for admin dashboard and asset streaming
 │   └── services/ - admin/API service logic and asset/blob tooling
 ├── game/      - game server and gsf message handling
-│   └── services/ - client-facing game logic and database access
+│   ├── services/ - client-facing game logic and database access
+│   └── worldsync/ - multiplayer, what the players see of each other
 ├── network/   - tcp server protocol implementation
 ├── config/    - configuration variables
 ├── lib/       - shared libraries (e.g. logging, helpers)

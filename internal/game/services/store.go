@@ -265,19 +265,16 @@ func (s *Service) BuyStoreItems(ctx context.Context, platform gsf.Platform, play
 	return playerItems, mazes, nil
 }
 
-func (s *Service) GetBuybackItem(ctx context.Context, platform gsf.Platform, playerOID, itemOID types.OID) (*types.StoreItem, error) {
+func (s *Service) GetBuybackItem(ctx context.Context, platform gsf.Platform, itemOID types.OID) (*types.StoreItem, error) {
 	const op = "game.Service.GetBuybackItem"
 
 	var itemID int
 	err := s.store.DB().QueryRowContext(ctx, `
 			select i.id
-			from player_item as pi
-			join player as pl on pl.id = pi.player_id
-			join item as i on i.id = pi.item_id
+			from item as i
 			join asset_container as ac on ac.id = i.container_id
-			where ac.gsfoid = ? and pl.gsfoid = ?
-			limit 1;
-		`, itemOID, playerOID).Scan(&itemID)
+			where ac.gsfoid = ?;
+		`, itemOID).Scan(&itemID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}

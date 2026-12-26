@@ -95,40 +95,48 @@ func (s *Service) GetPlayerItemGrid(ctx context.Context, req w2.GetGridRequest, 
 
 func (s *Service) CreatePlayerItem(ctx context.Context, req w2.SaveFormRequest[PlayerItem], playerID int) (int, error) {
 	const op = "api.Service.CreatePlayerItem"
-	var id int
-	err := w2db.WithinTransactionContext(ctx, s.store.DB(), func(ctx context.Context, tx *sql.Tx) error {
-		var err error
-		id, err = w2db.InsertContext(ctx, tx, w2db.InsertOptions{
-			Into: "player_item",
-			Values: map[string]any{
-				"player_id":               playerID,
-				"gsfoid":                  oidOrNext(req.Record.OID, "player_item", oidtype.UNTYPED),
-				"item_id":                 req.Record.Item.ID,
-				"player_avatar_outfit_id": req.Record.PlayerOutfit.ID,
-				"avatar_slot_id":          req.Record.AvatarSlot.ID,
-				"quantity":                req.Record.Quantity,
-			},
-		})
-		if s.store.IsErrConstraintUnique(err) {
-			return ErrPlayerItemExists
-		} else if err != nil {
-			return err
-		}
-		_, err = tx.ExecContext(ctx, `
-				insert into player_maze (gsfoid, player_id, player_item_id, container_id)
-				select (
-					select coalesce(max(pm.gsfoid) + 1, t.min_oid)
-					from oid_type as t
-					left join player_maze as pm on pm.gsfoid between t.min_oid and t.max_oid
-					where t.id = ?
-				), pi.player_id, pi.id, i.interior_container_id
-				from player_item as pi
-				join item as i on i.id = pi.item_id
-				where pi.id = ? and i.interior_container_id is not null;
-			`, oidtype.PLAYER_MAZE, id)
-		return err
+	tx, err := s.store.DB().BeginTx(ctx, nil)
+	if err != nil {
+		return 0, wrap.IfErr(op, err)
+	}
+	defer tx.Rollback()
+
+	id, err := w2db.InsertContext(ctx, tx, w2db.InsertOptions{
+		Into: "player_item",
+		Values: map[string]any{
+			"player_id":               playerID,
+			"gsfoid":                  oidOrNext(req.Record.OID, "player_item", oidtype.UNTYPED),
+			"item_id":                 req.Record.Item.ID,
+			"player_avatar_outfit_id": req.Record.PlayerOutfit.ID,
+			"avatar_slot_id":          req.Record.AvatarSlot.ID,
+			"quantity":                req.Record.Quantity,
+		},
 	})
-	return id, wrap.IfErr(op, err)
+	if s.store.IsErrConstraintUnique(err) {
+		return 0, ErrPlayerItemExists
+	} else if err != nil {
+		return 0, wrap.IfErr(op, err)
+	}
+	_, err = tx.ExecContext(ctx, `
+			insert into player_maze (gsfoid, player_id, player_item_id, container_id)
+			select (
+				select coalesce(max(pm.gsfoid) + 1, t.min_oid)
+				from oid_type as t
+				left join player_maze as pm on pm.gsfoid between t.min_oid and t.max_oid
+				where t.id = ?
+			), pi.player_id, pi.id, i.interior_container_id
+			from player_item as pi
+			join item as i on i.id = pi.item_id
+			where pi.id = ? and i.interior_container_id is not null;
+		`, oidtype.PLAYER_MAZE, id)
+	if err != nil {
+		return 0, wrap.IfErr(op, err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return 0, wrap.IfErr(op, err)
+	}
+	return id, nil
 }
 
 func (s *Service) UpdatePlayerItem(ctx context.Context, req w2.SaveFormRequest[PlayerItem]) error {

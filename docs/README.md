@@ -29,9 +29,9 @@ python tools/cache.py /path/to/cache/folder \
 ```sh
 make docs-serve-data
 # or
-npmx serve -l 8080 --cors
+npx serve -l 8080 --cors
 # or
 bunx serve -l 8080 --cors
 ```
 
-4. Update `src/vars/cache-url.md` to point to the served address.
+4. Update `src/vars/archive-url.md` to point to the served address.

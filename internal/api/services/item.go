@@ -131,63 +131,72 @@ func (s *Service) GetItemGrid(ctx context.Context, req w2.GetGridRequest) (w2.Ge
 
 func (s *Service) CreateItem(ctx context.Context, req w2.SaveFormRequest[Item]) (int, error) {
 	const op = "api.Service.CreateItem"
-	var itemID int
-	err := w2db.WithinTransactionContext(ctx, s.store.DB(), func(ctx context.Context, tx *sql.Tx) error {
-		var err error
-		itemID, err = w2db.InsertContext(ctx, tx, w2db.InsertOptions{
-			Into: "item",
-			Values: map[string]any{
-				"container_id":          req.Record.Container.ID,
-				"name":                  req.Record.Name,
-				"store_theme_id":        req.Record.StoreTheme.ID,
-				"interior_container_id": req.Record.InteriorContainer.ID,
-				"house_item_id":         req.Record.House.ID,
-				"house_stage":           req.Record.HouseStage,
-			},
-		})
-		if s.store.IsErrConstraintUnique(err) {
-			return ErrItemExists
-		} else if err != nil {
-			return err
-		} else if err := s.setItemCategories(ctx, tx, itemID, req.Record.Categories); err != nil {
-			return err
-		} else if err := s.setItemSlots(ctx, tx, itemID, req.Record.Slots); err != nil {
-			return err
-		}
-		return nil
+	tx, err := s.store.DB().BeginTx(ctx, nil)
+	if err != nil {
+		return 0, wrap.IfErr(op, err)
+	}
+	defer tx.Rollback()
+
+	itemID, err := w2db.InsertContext(ctx, tx, w2db.InsertOptions{
+		Into: "item",
+		Values: map[string]any{
+			"container_id":          req.Record.Container.ID,
+			"name":                  req.Record.Name,
+			"store_theme_id":        req.Record.StoreTheme.ID,
+			"interior_container_id": req.Record.InteriorContainer.ID,
+			"house_item_id":         req.Record.House.ID,
+			"house_stage":           req.Record.HouseStage,
+		},
 	})
-	return itemID, wrap.IfErr(op, err)
+	if s.store.IsErrConstraintUnique(err) {
+		return 0, ErrItemExists
+	} else if err != nil {
+		return 0, wrap.IfErr(op, err)
+	} else if err := s.setItemCategories(ctx, tx, itemID, req.Record.Categories); err != nil {
+		return 0, wrap.IfErr(op, err)
+	} else if err := s.setItemSlots(ctx, tx, itemID, req.Record.Slots); err != nil {
+		return 0, wrap.IfErr(op, err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return 0, wrap.IfErr(op, err)
+	}
+	return itemID, nil
 }
 
 func (s *Service) UpdateItem(ctx context.Context, req w2.SaveFormRequest[Item]) error {
 	const op = "api.Service.UpdateItem"
-	err := w2db.WithinTransactionContext(ctx, s.store.DB(), func(ctx context.Context, tx *sql.Tx) error {
-		_, err := w2db.UpdateContext(ctx, tx, w2db.UpdateOptions{
-			Update: "item",
-			Values: map[string]any{
-				"container_id":          req.Record.Container.ID,
-				"name":                  req.Record.Name,
-				"store_theme_id":        req.Record.StoreTheme.ID,
-				"interior_container_id": req.Record.InteriorContainer.ID,
-				"house_item_id":         req.Record.House.ID,
-				"house_stage":           req.Record.HouseStage,
-			},
-			Where: map[string]any{
-				"id": req.Record.ID,
-			},
-		})
-		if s.store.IsErrConstraintUnique(err) {
-			return ErrItemExists
-		} else if err != nil {
-			return err
-		} else if err := s.setItemCategories(ctx, tx, req.Record.ID, req.Record.Categories); err != nil {
-			return err
-		} else if err := s.setItemSlots(ctx, tx, req.Record.ID, req.Record.Slots); err != nil {
-			return err
-		}
-		return nil
+	tx, err := s.store.DB().BeginTx(ctx, nil)
+	if err != nil {
+		return wrap.IfErr(op, err)
+	}
+	defer tx.Rollback()
+
+	_, err = w2db.UpdateContext(ctx, tx, w2db.UpdateOptions{
+		Update: "item",
+		Values: map[string]any{
+			"container_id":          req.Record.Container.ID,
+			"name":                  req.Record.Name,
+			"store_theme_id":        req.Record.StoreTheme.ID,
+			"interior_container_id": req.Record.InteriorContainer.ID,
+			"house_item_id":         req.Record.House.ID,
+			"house_stage":           req.Record.HouseStage,
+		},
+		Where: map[string]any{
+			"id": req.Record.ID,
+		},
 	})
-	return wrap.IfErr(op, err)
+	if s.store.IsErrConstraintUnique(err) {
+		return ErrItemExists
+	} else if err != nil {
+		return wrap.IfErr(op, err)
+	} else if err := s.setItemCategories(ctx, tx, req.Record.ID, req.Record.Categories); err != nil {
+		return wrap.IfErr(op, err)
+	} else if err := s.setItemSlots(ctx, tx, req.Record.ID, req.Record.Slots); err != nil {
+		return wrap.IfErr(op, err)
+	}
+
+	return wrap.IfErr(op, tx.Commit())
 }
 
 func (s *Service) DeleteItems(ctx context.Context, req w2.RemoveGridRequest) error {

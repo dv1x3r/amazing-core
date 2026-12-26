@@ -36,7 +36,7 @@ Server binary:
 - `make build` — compile binary to `./build/server`
 - `make run` — build & run server
 - `make test` — run tests (verbose)
-- `make generate` — run Go code generators (e.g., `stringer` for enums in `internal/gsf/types/`)
+- `make generate` — run Go code generators (e.g., `stringer` for enums in `internal/network/gsf/types/`)
 
 Database migrations (`./data_db/core.db`):
 
@@ -62,8 +62,9 @@ Entry points, primary server: `cmd/server/main.go`
 
 SQL schemas and migrations:
 
-- `data/sql/base/` — base database schemas.
-- `data/sql/updates/` — incremental migrations.
+- `data/sql/core_db/base.sql` — `core.db` schema and data
+- `data/sql/core_db/updates/` — incremental migrations
+- `data/sql/blob_db/base.sql` — `blob.db` schema
 - **Append-only** migrations; never modify applied files
 
 ### internal/api/
@@ -82,6 +83,7 @@ TCP game server and game-facing runtime logic:
 - Message handlers and routing live directly under `internal/game/`
 - Game/client service logic lives in `internal/game/services/`
 - `internal/game/services` is a single package with one `Service` type
+- Multiplayer lives in `internal/game/worldsync/`: who is where and what the other players see
 - Game services may use the `w2db` helpers (`SelectContext`, `InsertContext`, `UpdateContext`) where they are simpler than plain SQL
 - Keep game handlers focused on protocol workflow; delegate database and DTO assembly to `internal/game/services`
 
@@ -96,6 +98,7 @@ TCP game server protocol handling:
     - `protocol.go` — protocol interface and slice/map helpers
     - `types/` — DTO types and enums, used within messages
     - `messages/` — DTO message types that implement client-server interaction, may reference `types/`
+    - `notify/` — DTO types of the messages without a response, e.g. movement and chat
     - `bitprotocol/` — bit-level protocol encoding and decoding
 - Use `ReadSlice`/`WriteSlice`, `ReadMap`/`WriteMap`, `ReadObject`/`WriteObject` helpers
 - **Do not break wire compatibility**
@@ -112,8 +115,8 @@ Centralized config from `config.json` (ports, DB paths, logger)
 
 ### tools/
 
-- Developer utilities not part of server runtime
-- **Do not import into production code**
+- Developer utilities; only `cache.py` is embedded into the server, for the metadata of asset files
+- **Do not import anything else into production code**
 
 ### web/
 

@@ -263,76 +263,84 @@ func (s *Service) UpdateContainerAssets(ctx context.Context, req w2.SaveGridRequ
 
 func (s *Service) AddContainerPackage(ctx context.Context, req w2.SaveFormRequest[ContainerPackage], containerID int) (int, error) {
 	const op = "api.Service.AddContainerPackage"
-	var id int
-	err := w2db.WithinTransactionContext(ctx, s.store.DB(), func(ctx context.Context, tx *sql.Tx) error {
-		var err error
-		id, err = w2db.InsertContext(ctx, tx, w2db.InsertOptions{
-			Into: "asset_container_package",
-			Values: map[string]any{
-				"container_id":     containerID,
-				"pkg_container_id": req.Record.PkgContainer.ID,
-				"position":         sqlbuilder.Buildf("(select coalesce(max(position) + 1, 1) from asset_container_package where container_id = %v)", containerID),
-			},
-		})
-		if s.store.IsErrConstraintUnique(err) {
-			return ErrContainerPackageExists
-		} else if err != nil {
-			return err
-		} else if cycle, err := s.hasPackageCycle(ctx, tx, containerID); err != nil {
-			return err
-		} else if cycle {
-			return ErrPackageCyclicDependency
-		}
-		return nil
+	tx, err := s.store.DB().BeginTx(ctx, nil)
+	if err != nil {
+		return 0, wrap.IfErr(op, err)
+	}
+	defer tx.Rollback()
+
+	id, err := w2db.InsertContext(ctx, tx, w2db.InsertOptions{
+		Into: "asset_container_package",
+		Values: map[string]any{
+			"container_id":     containerID,
+			"pkg_container_id": req.Record.PkgContainer.ID,
+			"position":         sqlbuilder.Buildf("(select coalesce(max(position) + 1, 1) from asset_container_package where container_id = %v)", containerID),
+		},
 	})
-	return id, wrap.IfErr(op, err)
+	if s.store.IsErrConstraintUnique(err) {
+		return 0, ErrContainerPackageExists
+	} else if err != nil {
+		return 0, wrap.IfErr(op, err)
+	} else if cycle, err := s.hasPackageCycle(ctx, tx, containerID); err != nil {
+		return 0, wrap.IfErr(op, err)
+	} else if cycle {
+		return 0, ErrPackageCyclicDependency
+	}
+
+	if err := tx.Commit(); err != nil {
+		return 0, wrap.IfErr(op, err)
+	}
+	return id, nil
 }
 
 func (s *Service) UpdateContainerPackages(ctx context.Context, req w2.SaveGridRequest[ContainerPackage]) error {
 	const op = "api.Service.UpdateContainerPackages"
-	err := w2db.WithinTransactionContext(ctx, s.store.DB(), func(ctx context.Context, tx *sql.Tx) error {
-		_, err := w2db.SaveGridContext(ctx, tx, req, w2db.SaveGridOptions[ContainerPackage]{
-			BuildOptions: func(change ContainerPackage) w2db.UpdateOptions {
-				return w2db.UpdateOptions{
-					Update: "asset_container_package",
-					Values: map[string]any{
-						"pkg_container_id": change.PkgContainer.ID,
-					},
-					Where: map[string]any{
-						"id": change.ID,
-					},
-				}
-			},
-		})
-		if s.store.IsErrConstraintUnique(err) {
-			return ErrContainerPackageExists
-		} else if err != nil {
-			return err
-		}
+	tx, err := s.store.DB().BeginTx(ctx, nil)
+	if err != nil {
+		return wrap.IfErr(op, err)
+	}
+	defer tx.Rollback()
 
-		affectedContainerIDs := map[int]struct{}{}
-		for _, change := range req.Changes {
-			var containerID int
-			row := tx.QueryRowContext(ctx, "select container_id from asset_container_package where id = ?;", change.ID)
-			if err := row.Scan(&containerID); err != nil {
-				return err
+	_, err = w2db.SaveGridContext(ctx, tx, req, w2db.SaveGridOptions[ContainerPackage]{
+		BuildOptions: func(change ContainerPackage) w2db.UpdateOptions {
+			return w2db.UpdateOptions{
+				Update: "asset_container_package",
+				Values: map[string]any{
+					"pkg_container_id": change.PkgContainer.ID,
+				},
+				Where: map[string]any{
+					"id": change.ID,
+				},
 			}
-			affectedContainerIDs[containerID] = struct{}{}
-		}
-
-		s.logger.Debug("affected", "affected containers", affectedContainerIDs)
-
-		for containerID := range affectedContainerIDs {
-			if cycle, err := s.hasPackageCycle(ctx, tx, containerID); err != nil {
-				return err
-			} else if cycle {
-				return ErrPackageCyclicDependency
-			}
-		}
-
-		return nil
+		},
 	})
-	return wrap.IfErr(op, err)
+	if s.store.IsErrConstraintUnique(err) {
+		return ErrContainerPackageExists
+	} else if err != nil {
+		return wrap.IfErr(op, err)
+	}
+
+	affectedContainerIDs := map[int]struct{}{}
+	for _, change := range req.Changes {
+		var containerID int
+		row := tx.QueryRowContext(ctx, "select container_id from asset_container_package where id = ?;", change.ID)
+		if err := row.Scan(&containerID); err != nil {
+			return wrap.IfErr(op, err)
+		}
+		affectedContainerIDs[containerID] = struct{}{}
+	}
+
+	s.logger.Debug("affected", "affected containers", affectedContainerIDs)
+
+	for containerID := range affectedContainerIDs {
+		if cycle, err := s.hasPackageCycle(ctx, tx, containerID); err != nil {
+			return wrap.IfErr(op, err)
+		} else if cycle {
+			return ErrPackageCyclicDependency
+		}
+	}
+
+	return wrap.IfErr(op, tx.Commit())
 }
 
 func (s *Service) ReorderContainerAssets(ctx context.Context, req w2.ReorderGridRequest) error {

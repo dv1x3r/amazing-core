@@ -18245,7 +18245,7 @@ CREATE TABLE player_quest_rule (
 CREATE TABLE store_theme (
     [id] integer primary key,
     [container_id] integer not null unique references asset_container(id) on delete restrict,
-    [parent_id] integer references store_theme(id) on delete cascade,
+    [parent_id] integer references store_theme(id) on delete restrict,
     [ordinal] integer not null default 1
 ) strict;
 INSERT INTO store_theme VALUES(1,509,NULL,1);

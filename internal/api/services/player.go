@@ -137,39 +137,47 @@ func (s *Service) UpdatePlayerDetails(ctx context.Context, req w2.SaveFormReques
 	if req.Record.WheelSpinsFrom.IsZero() {
 		req.Record.WheelSpinsFrom.Time = time.Unix(0, 0)
 	}
-	err := w2db.WithinTransactionContext(ctx, s.store.DB(), func(ctx context.Context, tx *sql.Tx) error {
-		affected, err := w2db.UpdateContext(ctx, tx, w2db.UpdateOptions{
-			Update: "player",
-			Values: map[string]any{
-				"gsfoid":                oidOrNext(w2.NewField(req.Record.OID), "player", oidtype.PLAYER),
-				"username":              req.Record.Username,
-				"family_name":           req.Record.FamilyName,
-				"is_tutorial_completed": req.Record.IsTutorialCompleted,
-				"is_chat_allowed":       req.Record.IsChatAllowed,
-				"is_qa":                 req.Record.IsQA,
-				"max_outfits":           req.Record.MaxOutfits,
-				"xp":                    req.Record.XP,
-				"coins":                 req.Record.Coins,
-				"epoints":               req.Record.EPoints,
-				"wheel_spins_from":      req.Record.WheelSpinsFrom,
-			},
-			Where: map[string]any{
-				"id": playerID,
-			},
-		})
-		if s.store.IsErrConstraintUnique(err) {
-			return ErrPlayerExists
-		} else if affected == 0 && err == nil {
-			return ErrPlayerNotFound
-		} else if err != nil {
-			return err
-		}
-		_, err = tx.ExecContext(ctx, `
+
+	tx, err := s.store.DB().BeginTx(ctx, nil)
+	if err != nil {
+		return wrap.IfErr(op, err)
+	}
+	defer tx.Rollback()
+
+	affected, err := w2db.UpdateContext(ctx, tx, w2db.UpdateOptions{
+		Update: "player",
+		Values: map[string]any{
+			"gsfoid":                oidOrNext(w2.NewField(req.Record.OID), "player", oidtype.PLAYER),
+			"username":              req.Record.Username,
+			"family_name":           req.Record.FamilyName,
+			"is_tutorial_completed": req.Record.IsTutorialCompleted,
+			"is_chat_allowed":       req.Record.IsChatAllowed,
+			"is_qa":                 req.Record.IsQA,
+			"max_outfits":           req.Record.MaxOutfits,
+			"xp":                    req.Record.XP,
+			"coins":                 req.Record.Coins,
+			"epoints":               req.Record.EPoints,
+			"wheel_spins_from":      req.Record.WheelSpinsFrom,
+		},
+		Where: map[string]any{
+			"id": playerID,
+		},
+	})
+	if s.store.IsErrConstraintUnique(err) {
+		return ErrPlayerExists
+	} else if affected == 0 && err == nil {
+		return ErrPlayerNotFound
+	} else if err != nil {
+		return wrap.IfErr(op, err)
+	}
+	_, err = tx.ExecContext(ctx, `
 			update player_avatar
 			set is_active = (id = ?)
 			where player_id = ?;
 		`, playerAvatarID, playerID)
-		return err
-	})
-	return wrap.IfErr(op, err)
+	if err != nil {
+		return wrap.IfErr(op, err)
+	}
+
+	return wrap.IfErr(op, tx.Commit())
 }

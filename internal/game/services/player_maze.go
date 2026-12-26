@@ -73,7 +73,7 @@ func (s *Service) GetPlayerHome(ctx context.Context, platform gsf.Platform, owne
 	type row struct {
 		mazeOID     types.OID
 		houseOID    types.OID
-		containerID sql.Null[int]
+		containerID int
 	}
 	houseRows, err := w2db.SelectContext(ctx, s.store.DB(), w2db.SelectOptions[row]{
 		Query: `
@@ -96,12 +96,9 @@ func (s *Service) GetPlayerHome(ctx context.Context, platform gsf.Platform, owne
 	// The door of a house leads to the maze with the house as parent (ZoneManager.GetMazeOidByParentOid).
 	mazes := []types.PlayerMaze{yard}
 	for _, r := range houseRows {
-		theme := types.AssetContainer{AssetMap: types.AssetMap{}, AssetPackages: []types.AssetPackage{}}
-		if r.containerID.Valid {
-			theme, err = s.GetAssetContainer(ctx, platform, r.containerID.V)
-			if err != nil {
-				return nil, wrap.IfErr(op, err)
-			}
+		theme, err := s.GetAssetContainer(ctx, platform, r.containerID)
+		if err != nil {
+			return nil, wrap.IfErr(op, err)
 		}
 		mazes = append(mazes, types.PlayerMaze{
 			OID:        r.mazeOID,

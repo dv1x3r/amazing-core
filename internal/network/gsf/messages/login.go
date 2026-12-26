@@ -11,8 +11,8 @@ type LoginRequest struct {
 	// Player username.
 	LoginID string
 
-	// Player password, hidden from the JSON logs.
-	Password string `json:"-"`
+	// Player password, hidden from the logs.
+	Password types.Password `json:"-"`
 
 	// The client always sends 1234.
 	SitePIN int32
@@ -33,7 +33,7 @@ type LoginRequest struct {
 
 func (req *LoginRequest) Deserialize(reader gsf.ProtocolReader) {
 	req.LoginID = reader.ReadString()
-	req.Password = reader.ReadString()
+	req.Password = types.Password(reader.ReadString())
 	req.SitePIN = reader.ReadInt32()
 	reader.ReadObject(&req.LanguageLocalePairOID)
 	req.UserQueueingToken = reader.ReadString()

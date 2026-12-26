@@ -5,7 +5,10 @@
 The game client communicates with the server over a persistent **TCP connection** using a custom binary protocol.
 All data is serialized with the **BitProtocol codec** - a bit-level encoding scheme that compresses integers by encoding only the bytes that are actually needed.
 
-The implementation lives in `internal/network/`
+After the login the client opens a second connection for multiplayer: movement, actions and emotes.
+Its address is `settings.syncServerIP` and `settings.syncServerPort`, by default the same server.
+
+The implementation lives in `internal/network/gsf/`.
 
 ## Wire Format
 
@@ -99,6 +102,7 @@ The outer wrapper adds a null flag for the entire message object.
 
 ```
 [0]          -> message is not null
+[0]          -> header is not null
 [header]     -> GSF header fields
 [0]          -> body is not null
 [body fields]
@@ -170,49 +174,60 @@ Bits 72–167:                -> "AmazingWorld" (12 bytes, 96 bits)
 
 ### Reading a message
 
+A short version of `processRequest` in `server.go`, without the error handling:
+
 ```go
-// 1. Read framing length from buffered reader
+// 1. Read the length prefix, a message over 1 MB closes the connection
 length, err := codec.ReadLength(stream)
 
-// 2. Read 'length' bytes into data buffer
+// 2. Read the message with its null terminator
 data := make([]byte, length)
 io.ReadFull(stream, data)
 
-// 3. Create a BitReader over the raw bytes
-reader := bitprotocol.NewBitReader(data)
+// 3. Read the null flag of the message and the header
+reader := codec.NewReader(data)
+reader.ReadBool()
+header := &gsf.Header{}
+reader.ReadObject(header)
 
-// 4. Parse the header
-header, err := gsf.ReadHeader(reader)
-
-// 5. Look up the handler
+// 4. Look up the handler
 handler, ok := router.Lookup(header.SvcClass, header.MsgType)
 
-// 6. Build request and response objects
-conn := &gsf.Connection{remoteIP: remoteAddr}
+// 5. Call the handler, it reads the body and writes the response
 req := gsf.NewRequest(ctx, header, reader, conn)
-res := gsf.NewResponse(header, writer)
+res := gsf.NewResponse(header)
+err = handler(res, req)
 
-// 7. Call the handler
-handler(res, req)
+// 6. Send the response
+conn.Send(res.Header(), res.Body())
 ```
 
 ### Implementing a handler
 
 ```go
-func GetClientVersionInfo(w gsf.ResponseWriter, r *gsf.Request) error {
+func (h *Handler) GetClientVersionInfo(w gsf.ResponseWriter, r *gsf.Request) error {
     // Decode the request body
     req := &messages.GetClientVersionInfoRequest{}
     if err := r.Read(req); err != nil {
         return err
     }
 
-    // Build and send the response
+    // Write the response, the server sends it after the handler returns
     res := &messages.GetClientVersionInfoResponse{
         ClientVersionInfo: "133852.true",
     }
     return w.Write(res)
 }
 ```
+
+The handlers are registered in `internal/game/server.go`:
+
+```go
+handleUser(usermessagetype.GET_CLIENT_VERSION_INFO, handler.GetClientVersionInfo)
+```
+
+- An error from `gsf.NewError` is sent to the client as `appCode`, any other error closes the connection;
+- `w.Notify` sends a notify to the client after the response;
 
 ### Defining a message type
 

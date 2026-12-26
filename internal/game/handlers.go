@@ -114,7 +114,7 @@ func (h *Handler) Login(w gsf.ResponseWriter, r *gsf.Request) error {
 		return gsf.NewError(errors.New("too many login attempts"), appcode.AUTH)
 	}
 
-	playerOID, err := h.svc.LoginOrCreatePlayer(r.Context(), req.LoginID, req.Password)
+	playerOID, err := h.svc.LoginOrCreatePlayer(r.Context(), req.LoginID, string(req.Password))
 	if err != nil {
 		return gsf.NewError(err, loginAppCode(err))
 	}
@@ -1678,11 +1678,7 @@ func (h *Handler) GetStoreItemsForItems(w gsf.ResponseWriter, r *gsf.Request) er
 	if err := r.Read(req); err != nil {
 		return err
 	}
-	session, err := h.session(r)
-	if err != nil {
-		return err
-	}
-	storeItem, err := h.svc.GetBuybackItem(r.Context(), session.platform, session.player.OID, req.ItemOID)
+	storeItem, err := h.svc.GetBuybackItem(r.Context(), h.platform(r), req.ItemOID)
 	if err != nil {
 		return err
 	}

@@ -93,34 +93,37 @@ func (s *Service) CreateCategory(ctx context.Context, req w2.SaveFormRequest[Cat
 
 func (s *Service) UpdateCategory(ctx context.Context, req w2.SaveFormRequest[Category]) error {
 	const op = "api.Service.UpdateCategory"
-	err := w2db.WithinTransactionContext(ctx, s.store.DB(), func(ctx context.Context, tx *sql.Tx) error {
-		_, err := w2db.UpdateContext(ctx, tx, w2db.UpdateOptions{
-			Update: "item_category",
-			Values: map[string]any{
-				"gsfoid":    oidOrNext(req.Record.OID, "item_category", oidtype.UNTYPED),
-				"name":      req.Record.Name,
-				"parent_id": req.Record.Parent.ID,
-				"is_public": req.Record.IsPublic,
-			},
-			Where: map[string]any{
-				"id": req.Record.ID,
-			},
-		})
-		if s.store.IsErrConstraintUnique(err) {
-			return ErrCategoryExists
-		} else if err != nil {
-			return err
-		}
+	tx, err := s.store.DB().BeginTx(ctx, nil)
+	if err != nil {
+		return wrap.IfErr(op, err)
+	}
+	defer tx.Rollback()
 
-		if cycle, err := s.hasCategoryCycle(ctx, tx, req.Record.ID); err != nil {
-			return err
-		} else if cycle {
-			return ErrCategoryCyclicDependency
-		}
-
-		return nil
+	_, err = w2db.UpdateContext(ctx, tx, w2db.UpdateOptions{
+		Update: "item_category",
+		Values: map[string]any{
+			"gsfoid":    oidOrNext(req.Record.OID, "item_category", oidtype.UNTYPED),
+			"name":      req.Record.Name,
+			"parent_id": req.Record.Parent.ID,
+			"is_public": req.Record.IsPublic,
+		},
+		Where: map[string]any{
+			"id": req.Record.ID,
+		},
 	})
-	return wrap.IfErr(op, err)
+	if s.store.IsErrConstraintUnique(err) {
+		return ErrCategoryExists
+	} else if err != nil {
+		return wrap.IfErr(op, err)
+	}
+
+	if cycle, err := s.hasCategoryCycle(ctx, tx, req.Record.ID); err != nil {
+		return wrap.IfErr(op, err)
+	} else if cycle {
+		return ErrCategoryCyclicDependency
+	}
+
+	return wrap.IfErr(op, tx.Commit())
 }
 
 func (s *Service) DeleteCategories(ctx context.Context, req w2.RemoveGridRequest) error {

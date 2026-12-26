@@ -139,7 +139,7 @@ func (s *Service) insertPlayer(ctx context.Context, tx *sql.Tx, username, passwo
 func (s *Service) insertPlayerAvatars(ctx context.Context, tx *sql.Tx, playerID int, username string) error {
 	const op = "game.Service.insertPlayerAvatars"
 
-	result, err := tx.ExecContext(ctx, `
+	_, err := tx.ExecContext(ctx, `
 			insert into player_avatar (gsfoid, player_id, avatar_id, name, outfit_no, is_active)
 			select
 				(select coalesce(max(gsfoid), 0) from player_avatar) + row_number() over (order by av.id),
@@ -153,16 +153,13 @@ func (s *Service) insertPlayerAvatars(ctx context.Context, tx *sql.Tx, playerID 
 	if s.store.IsErrConstraintUnique(err) {
 		return ErrCreatePlayerAccountFailed
 	}
-	if err != nil {
-		return wrap.IfErr(op, err)
-	}
-	return requireRowsAffected(op, result)
+	return wrap.IfErr(op, err)
 }
 
 func (s *Service) setRandomActiveAvatar(ctx context.Context, tx *sql.Tx, playerID int) error {
 	const op = "game.Service.setRandomActiveAvatar"
 
-	result, err := tx.ExecContext(ctx, `
+	_, err := tx.ExecContext(ctx, `
 			update player_avatar
 			set is_active = 1
 			where id = (
@@ -173,16 +170,13 @@ func (s *Service) setRandomActiveAvatar(ctx context.Context, tx *sql.Tx, playerI
 				limit 1
 			);
 		`, playerID)
-	if err != nil {
-		return wrap.IfErr(op, err)
-	}
-	return requireRowsAffected(op, result)
+	return wrap.IfErr(op, err)
 }
 
 func (s *Service) insertPlayerAvatarOutfits(ctx context.Context, tx *sql.Tx, playerID int) error {
 	const op = "game.Service.insertPlayerAvatarOutfits"
 
-	result, err := tx.ExecContext(ctx, `
+	_, err := tx.ExecContext(ctx, `
 			insert into player_avatar_outfit (gsfoid, player_avatar_id, outfit_no)
 			select
 				(select coalesce(max(gsfoid), 0) from player_avatar_outfit) + row_number() over (order by pa.id),
@@ -191,13 +185,7 @@ func (s *Service) insertPlayerAvatarOutfits(ctx context.Context, tx *sql.Tx, pla
 			from player_avatar as pa
 			where pa.player_id = ?;
 		`, playerID)
-	if s.store.IsErrConstraintUnique(err) {
-		return ErrCreatePlayerAccountFailed
-	}
-	if err != nil {
-		return wrap.IfErr(op, err)
-	}
-	return requireRowsAffected(op, result)
+	return wrap.IfErr(op, err)
 }
 
 // insertPlayerEmotes gives the player the missing emotes, the emote window lists them from the inventory.
@@ -225,15 +213,4 @@ func (s *Service) insertPlayerEmotes(ctx context.Context, playerOID types.OID) e
 			) and i.id not in (select item_id from player_item where player_id = ?);
 		`, playerID, playerID)
 	return wrap.IfErr(op, err)
-}
-
-func requireRowsAffected(op string, result sql.Result) error {
-	rowsAffected, err := result.RowsAffected()
-	if err != nil {
-		return wrap.IfErr(op, err)
-	}
-	if rowsAffected == 0 {
-		return wrap.IfErr(op, ErrCreatePlayerAccountFailed)
-	}
-	return nil
 }

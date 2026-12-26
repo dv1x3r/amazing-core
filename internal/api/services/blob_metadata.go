@@ -62,11 +62,9 @@ func (s *Service) generateMetadata(ctx context.Context, cacheScript []byte, entr
 		return err
 	}
 
-	if s.logger != nil {
-		s.logger.Debug(op, "tmp_dir", tmpDir, "manifest", manifestPath, "files", len(entries))
-	}
+	s.logger.Debug(op, "tmp_dir", tmpDir, "manifest", manifestPath, "files", len(entries))
 
-	streamOutput := s.logger != nil && s.logger.Handler().Enabled(ctx, slog.LevelDebug)
+	streamOutput := s.logger.Handler().Enabled(ctx, slog.LevelDebug)
 	if err := s.python.RunScript(ctx, cacheScript, streamOutput, "--manifest", manifestPath); err != nil {
 		return fmt.Errorf("run cache tool: %w", err)
 	}

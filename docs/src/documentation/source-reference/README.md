@@ -5,19 +5,22 @@
 Amazing Core keeps its detailed handler, message, and GSF object reference in Godoc comments.
 
 [**Message handlers**](https://pkg.go.dev/github.com/dv1x3r/amazing-core/internal/game#Handler)
-document the `internal/game` handler methods. Use this page to understand when the client calls a handler and what server workflow the handler coordinates.
+document `internal/game`: when the client calls a handler and what the server does.
 
 [**Game services**](https://pkg.go.dev/github.com/dv1x3r/amazing-core/internal/game/services#Service)
-document the `internal/game/services` methods used by handlers for client-facing database reads, writes, and DTO assembly.
+document `internal/game/services`: the game logic and the database access of the handlers.
 
 [**Admin API services**](https://pkg.go.dev/github.com/dv1x3r/amazing-core/internal/api/services#Service)
-document the `internal/api/services` methods used by the dashboard routes for grid/form data, asset imports, blob tools, and other admin workflows.
+document `internal/api/services`: the data of the dashboard pages, the asset import and the blob tools.
 
 [**Message payloads**](https://pkg.go.dev/github.com/dv1x3r/amazing-core/internal/network/gsf/messages#pkg-types)
-document `internal/network/gsf/messages`. Use this page for request, response, and notification payload structs. These comments should focus on the wire message and confirmed client behavior.
+document `internal/network/gsf/messages`: the requests of the client and the responses.
+
+[**Notify payloads**](https://pkg.go.dev/github.com/dv1x3r/amazing-core/internal/network/gsf/notify#pkg-types)
+document `internal/network/gsf/notify`: the messages without a response, such as movement and chat.
 
 [**GSF object types**](https://pkg.go.dev/github.com/dv1x3r/amazing-core/internal/network/gsf/types#pkg-types)
-document `internal/network/gsf/types`. Use this page for reusable objects nested inside messages, such as players, avatars, assets, items, zones, OIDs, and enum values.
+document `internal/network/gsf/types`: the objects inside the messages, such as players, items, zones and OIDs, and the enums.
 
 ## Unreleased versions
 

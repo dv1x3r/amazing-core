@@ -9,8 +9,8 @@ import (
 type RegisterPlayerRequest struct {
 	Token string
 
-	// Player password, hidden from the JSON logs.
-	Password string `json:"-"`
+	// Player password, hidden from the logs.
+	Password types.Password `json:"-"`
 
 	ParentEmailAddress  string
 	BirthDate           gsf.UnixTime
@@ -26,7 +26,7 @@ type RegisterPlayerRequest struct {
 
 func (req *RegisterPlayerRequest) Deserialize(reader gsf.ProtocolReader) {
 	req.Token = reader.ReadString()
-	req.Password = reader.ReadString()
+	req.Password = types.Password(reader.ReadString())
 	req.ParentEmailAddress = reader.ReadString()
 	req.BirthDate = reader.ReadUtcDate()
 	req.Gender = reader.ReadString()
