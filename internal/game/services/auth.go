@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/dv1x3r/amazing-core/internal/lib/pass"
@@ -17,6 +19,10 @@ var (
 	ErrInvalidCredentials        = errors.New("invalid credentials")
 	ErrCreatePlayerAccountFailed = errors.New("create player account failed")
 )
+
+// newUsername limits the username of a new player, it becomes a part of every Zing name.
+// The client draws the names as rich text, < and > would let a player change their size and color.
+var newUsername = regexp.MustCompile(`^[^<>\n]{1,64}$`)
 
 func (s *Service) LoginOrCreatePlayer(ctx context.Context, username, password string) (types.OID, error) {
 	const op = "game.Service.LoginOrCreatePlayer"
@@ -34,6 +40,9 @@ func (s *Service) LoginOrCreatePlayer(ctx context.Context, username, password st
 			where username = ?;
 		`, username).Scan(&playerOID, &passwordHash)
 	if errors.Is(err, sql.ErrNoRows) {
+		if !newUsername.MatchString(username) {
+			return types.OID{}, wrap.IfErr(op, fmt.Errorf("invalid username: %w", ErrCreatePlayerAccountFailed))
+		}
 		oid, err := s.createPlayer(ctx, username, password)
 		if err != nil {
 			return types.OID{}, wrap.IfErr(op, err)

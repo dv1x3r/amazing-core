@@ -2,6 +2,7 @@ package config
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"sync"
 )
@@ -71,13 +72,13 @@ func Get() Config {
 		}
 
 		data, err := os.ReadFile(configPath)
-		if err != nil {
-			panic(err)
+		if err == nil {
+			err = json.Unmarshal(data, &config)
 		}
-
-		err = json.Unmarshal(data, &config)
 		if err != nil {
-			panic(err)
+			fmt.Printf("unable to read %s: %v\n", configPath, err)
+			fmt.Scanln()
+			os.Exit(1)
 		}
 	})
 

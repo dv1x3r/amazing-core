@@ -30,6 +30,10 @@ func (h *Handler) MovePlayer(w gsf.ResponseWriter, r *gsf.Request) error {
 	if err := r.Read(req); err != nil {
 		return err
 	}
+	// The client sends two points: the position and the velocity.
+	if len(req.Pos) > 2 {
+		return nil
+	}
 	session := h.sessions.Get(r.Conn())
 	if session == nil {
 		return nil
@@ -44,6 +48,10 @@ func (h *Handler) SyncAction(w gsf.ResponseWriter, r *gsf.Request) error {
 	if err := r.Read(req); err != nil {
 		return err
 	}
+	// The longest object path in the game files is about 1000 characters, the client uses the state slots 0 and 1.
+	if len(req.Parameters) > 4096 || req.StateIndex < 0 || req.StateIndex > 1 {
+		return nil
+	}
 	session := h.sessions.Get(r.Conn())
 	if session == nil {
 		return nil
@@ -51,6 +59,24 @@ func (h *Handler) SyncAction(w gsf.ResponseWriter, r *gsf.Request) error {
 	if h.world.Action(session.player, req) {
 		r.MarkDropped()
 	}
+	return nil
+}
+
+// SyncEmote relays the emotes of the player, e.g. dances, to the players nearby.
+func (h *Handler) SyncEmote(w gsf.ResponseWriter, r *gsf.Request) error {
+	req := &notify.Emote{}
+	if err := r.Read(req); err != nil {
+		return err
+	}
+	// The emote names are short words, a modified client could send megabytes.
+	if len(req.Parameters) > 64 {
+		return nil
+	}
+	session := h.sessions.Get(r.Conn())
+	if session == nil {
+		return nil
+	}
+	h.world.Emote(session.player, req)
 	return nil
 }
 

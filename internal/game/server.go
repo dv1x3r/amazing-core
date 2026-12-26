@@ -111,6 +111,7 @@ func NewServer(logger *slog.Logger, svc *services.Service) *Server {
 	handleSync(syncmessagetype.RELOGIN, handler.SyncLogin)
 	handleSync(syncmessagetype.MOVE_PLAYER, handler.MovePlayer)
 	handleSync(syncmessagetype.ACTION, handler.SyncAction)
+	handleSync(syncmessagetype.EMOTE, handler.SyncEmote)
 	handleSync(syncmessagetype.HEARTBEAT_NOTIFY, handler.HeartbeatNotify)
 	handleSync(syncmessagetype.UPDATE_USER_FRIENDS, handler.UpdateUserFriends)
 

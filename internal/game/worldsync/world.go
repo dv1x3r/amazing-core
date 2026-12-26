@@ -141,6 +141,22 @@ func (w *World) Action(player *Player, action *notify.Action) (throttled bool) {
 	return false
 }
 
+// Emote sends a player emote to nearby players.
+func (w *World) Emote(player *Player, emote *notify.Emote) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if player.syncConn == nil {
+		return
+	}
+	w.broadcast(player.location, player, clientmessagetype.EMOTE, &notify.PlayerEmote{
+		POID:       player.OID,
+		EmoteOID:   emote.EmoteOID,
+		Time:       emote.Time,
+		TargetOID:  emote.TargetOID,
+		Parameters: emote.Parameters,
+	})
+}
+
 // Chat sends a chat message to everyone in the sender's location, the sender too.
 func (w *World) Chat(sender *Player, chat *notify.Chat) {
 	w.mu.Lock()

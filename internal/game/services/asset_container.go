@@ -21,7 +21,13 @@ func (s *Service) GetAssetContainer(ctx context.Context, platform gsf.Platform, 
 func (s *Service) GetAssetContainersByOIDs(ctx context.Context, platform gsf.Platform, oids []types.OID) ([]types.AssetContainer, error) {
 	const op = "game.Service.GetAssetContainersByOIDs"
 	containers := make([]types.AssetContainer, 0, len(oids))
+	// A request can repeat an OID thousands of times, every container is sent once.
+	seen := make(map[int64]struct{}, len(oids))
 	for _, oid := range oids {
+		if _, ok := seen[oid.Int64()]; ok {
+			continue
+		}
+		seen[oid.Int64()] = struct{}{}
 		var containerID int
 		err := s.store.DB().QueryRowContext(ctx, "select id from asset_container where gsfoid = ?;", oid).Scan(&containerID)
 		if errors.Is(err, sql.ErrNoRows) {

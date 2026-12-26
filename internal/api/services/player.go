@@ -16,7 +16,7 @@ import (
 
 var (
 	ErrPlayerNotFound = errors.New("player not found")
-	ErrPlayerExists   = errors.New("player with the same oid already exists")
+	ErrPlayerExists   = errors.New("player with the same oid or username already exists")
 )
 
 type PlayerList struct {
