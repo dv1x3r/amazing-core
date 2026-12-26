@@ -3,12 +3,15 @@ package services
 import (
 	"context"
 	"database/sql"
+	"errors"
 
 	"github.com/dv1x3r/amazing-core/internal/lib/wrap"
 	"github.com/dv1x3r/amazing-core/internal/network/gsf"
 	"github.com/dv1x3r/amazing-core/internal/network/gsf/types"
 	"github.com/dv1x3r/w2go/w2db"
 )
+
+var ErrAvatarNameTaken = errors.New("avatar name is taken")
 
 func (s *Service) GetPlayerAvatars(ctx context.Context, platform gsf.Platform, playerOID types.OID) ([]types.PlayerAvatar, error) {
 	const op = "game.Service.GetPlayerAvatars"
@@ -128,4 +131,27 @@ func (s *Service) SetPlayerActiveAvatar(ctx context.Context, platform gsf.Platfo
 
 	avatar, err := s.GetActivePlayerAvatar(ctx, platform, playerOID)
 	return avatar, wrap.IfErr(op, err)
+}
+
+func (s *Service) IsAvatarNameTaken(ctx context.Context, name string) (bool, error) {
+	const op = "game.Service.IsAvatarNameTaken"
+	var taken bool
+	err := s.store.DB().QueryRowContext(ctx, `
+			select exists (select 1 from player_avatar where name = ?);
+		`, name).Scan(&taken)
+	return taken, wrap.IfErr(op, err)
+}
+
+// RenamePlayerAvatar changes only an avatar of the player.
+func (s *Service) RenamePlayerAvatar(ctx context.Context, playerOID, playerAvatarOID types.OID, name string) error {
+	const op = "game.Service.RenamePlayerAvatar"
+	err := s.store.DB().QueryRowContext(ctx, `
+			update player_avatar set name = ?
+			where gsfoid = ? and player_id = (select id from player where gsfoid = ?)
+			returning id;
+		`, name, playerAvatarOID, playerOID).Scan(new(int))
+	if s.store.IsErrConstraintUnique(err) {
+		return ErrAvatarNameTaken
+	}
+	return wrap.IfErr(op, err)
 }

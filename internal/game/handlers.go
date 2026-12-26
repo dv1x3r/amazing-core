@@ -3,6 +3,7 @@ package game
 import (
 	"database/sql"
 	"errors"
+	"regexp"
 	"slices"
 	"time"
 	"unicode/utf8"
@@ -67,6 +68,9 @@ const (
 
 // maxChatMessageLength is in characters, the real limit of the client chat field is unknown.
 const maxChatMessageLength = 256
+
+// zingName is the check of the client rename dialog (NameAvatar).
+var zingName = regexp.MustCompile(`^[a-zA-Z]{1,16}$`)
 
 // ── General ──────────────────────────────────────────────────────────────────
 
@@ -258,6 +262,7 @@ func (h *Handler) GetRandomNames(w gsf.ResponseWriter, r *gsf.Request) error {
 }
 
 // ValidateName lets the client accept a new Zing name, the name filter is a stub.
+// A taken name is rejected here too, the client shows no error after UPDATE_AVATAR_NAME.
 func (h *Handler) ValidateName(w gsf.ResponseWriter, r *gsf.Request) error {
 	req := &messages.ValidateNameRequest{}
 	if err := r.Read(req); err != nil {
@@ -266,6 +271,16 @@ func (h *Handler) ValidateName(w gsf.ResponseWriter, r *gsf.Request) error {
 	res := &messages.ValidateNameResponse{}
 	if req.Name == "fuck" {
 		res.FilterName = "-"
+	}
+	// The registration checks the login with the same message, it has no session yet.
+	if h.sessions.Get(r.Conn()) != nil {
+		taken, err := h.svc.IsAvatarNameTaken(r.Context(), req.Name)
+		if err != nil {
+			return err
+		}
+		if taken {
+			res.FilterName = "-"
+		}
 	}
 	return w.Write(res)
 }
@@ -397,6 +412,33 @@ func (h *Handler) UpdatePlayerActiveAvatar(w gsf.ResponseWriter, r *gsf.Request)
 	res := &messages.UpdatePlayerActiveAvatarResponse{}
 	res.ActivePlayerAvatar = avatar
 	return w.Write(res)
+}
+
+// UpdateAvatarName saves the new name of a Zing and shows it to the players nearby.
+func (h *Handler) UpdateAvatarName(w gsf.ResponseWriter, r *gsf.Request) error {
+	req := &messages.UpdateAvatarNameRequest{}
+	if err := r.Read(req); err != nil {
+		return err
+	}
+	if !zingName.MatchString(req.AvatarName) {
+		return gsf.NewError(errors.New("invalid Zing name"), appcode.INVALID_NAME)
+	}
+	session, err := h.session(r)
+	if err != nil {
+		return err
+	}
+	err = h.svc.RenamePlayerAvatar(r.Context(), session.player.OID, req.PlayerAvatarOID, req.AvatarName)
+	if errors.Is(err, services.ErrAvatarNameTaken) {
+		return gsf.NewError(err, appcode.DUPLICATE_NICKNAME)
+	}
+	if errors.Is(err, sql.ErrNoRows) {
+		return gsf.NewError(err, appcode.NOT_FOUND)
+	}
+	if err != nil {
+		return err
+	}
+	h.world.AppearanceChanged(session.player)
+	return w.Write(&messages.UpdateAvatarNameResponse{})
 }
 
 // ── Outfits ──────────────────────────────────────────────────────────────────
@@ -819,6 +861,31 @@ func (h *Handler) GetFriendshipRequestCounts(w gsf.ResponseWriter, r *gsf.Reques
 	return w.Write(&messages.GetFriendshipRequestCountsResponse{})
 }
 
+// GetActiveFriendList opens the journal friends: without the answer the client does not ask
+// for the blocked players and the NPCs of the list (JournalFriendsServices). Friends are not implemented.
+func (h *Handler) GetActiveFriendList(w gsf.ResponseWriter, r *gsf.Request) error {
+	if err := r.Read(&messages.GetActiveFriendListRequest{}); err != nil {
+		return err
+	}
+	return w.Write(&messages.GetActiveFriendListResponse{})
+}
+
+// GetBlockedPlayers answers the friend list with no blocked players, the client asks for the NPCs after it.
+func (h *Handler) GetBlockedPlayers(w gsf.ResponseWriter, r *gsf.Request) error {
+	if err := r.Read(&messages.GetBlockedPlayersRequest{}); err != nil {
+		return err
+	}
+	return w.Write(&messages.GetBlockedPlayersResponse{})
+}
+
+// UpdateUserFriends accepts the online friends the client sends after the friend list, friends are not implemented.
+func (h *Handler) UpdateUserFriends(w gsf.ResponseWriter, r *gsf.Request) error {
+	if err := r.Read(&messages.UpdateUserFriendsRequest{}); err != nil {
+		return err
+	}
+	return w.Write(&messages.UpdateUserFriendsResponse{})
+}
+
 // ListLimits answers the friend list with no limits, friends are not implemented.
 func (h *Handler) ListLimits(w gsf.ResponseWriter, r *gsf.Request) error {
 	if err := r.Read(&messages.ListLimitsRequest{}); err != nil {
@@ -1021,6 +1088,28 @@ func (h *Handler) GetNPCs(w gsf.ResponseWriter, r *gsf.Request) error {
 	return w.Write(&messages.GetNPCsResponse{NPCs: npcs})
 }
 
+// GetNPCsByChildHierarchies fills the NPC icons of the crafting window (PopulateSkillsList).
+func (h *Handler) GetNPCsByChildHierarchies(w gsf.ResponseWriter, r *gsf.Request) error {
+	if err := r.Read(&messages.GetNPCsByChildHierarchiesRequest{}); err != nil {
+		return err
+	}
+	session, err := h.session(r)
+	if err != nil {
+		return err
+	}
+	npcs, err := h.svc.GetZoneNPCs(r.Context(), session.platform, session.player.OID, nil)
+	if err != nil {
+		return err
+	}
+	// Not every NPC has the crafting icon, the client shows the others with the face of Bloom.
+	npcs = slices.DeleteFunc(npcs, func(npc types.NPC) bool {
+		return !slices.ContainsFunc(npc.AssetMap["Prefab_Unity3D"], func(asset types.Asset) bool {
+			return asset.GroupName == "2D Sprite"
+		})
+	})
+	return w.Write(&messages.GetNPCsByChildHierarchiesResponse{NPCs: npcs})
+}
+
 // GetNPCsWithQuestOffer lets the task alert show the portrait of an NPC with a quest for the player.
 func (h *Handler) GetNPCsWithQuestOffer(w gsf.ResponseWriter, r *gsf.Request) error {
 	if err := r.Read(&messages.GetNPCsWithQuestOfferRequest{}); err != nil {
@@ -1079,6 +1168,15 @@ func (h *Handler) GetQuestFromParent(w gsf.ResponseWriter, r *gsf.Request) error
 		return err
 	}
 	return w.Write(res)
+}
+
+// GetQuestAllFromParent opens the recipe list of an NPC in the crafting window (PopulateRecipeList).
+func (h *Handler) GetQuestAllFromParent(w gsf.ResponseWriter, r *gsf.Request) error {
+	if err := r.Read(&messages.GetQuestAllFromParentRequest{}); err != nil {
+		return err
+	}
+	// TODO: recipes, the materials and levels of the original ones are unknown
+	return w.Write(&messages.GetQuestAllFromParentResponse{Quests: []types.Quest{}})
 }
 
 // CreateQuest starts the quest the player took: the player quest and the player quests of its steps.

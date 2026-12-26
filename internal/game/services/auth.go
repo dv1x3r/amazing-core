@@ -73,7 +73,7 @@ func (s *Service) createPlayer(ctx context.Context, username, password string) (
 	if err != nil {
 		return types.OID{}, wrap.IfErr(op, err)
 	}
-	if err = s.insertPlayerAvatars(ctx, tx, playerID, playerOID); err != nil {
+	if err = s.insertPlayerAvatars(ctx, tx, playerID, username); err != nil {
 		return types.OID{}, wrap.IfErr(op, err)
 	}
 	if err = s.setRandomActiveAvatar(ctx, tx, playerID); err != nil {
@@ -117,7 +117,7 @@ func (s *Service) insertPlayer(ctx context.Context, tx *sql.Tx, username, passwo
 	return playerID, playerOID, nil
 }
 
-func (s *Service) insertPlayerAvatars(ctx context.Context, tx *sql.Tx, playerID int, playerOID types.OID) error {
+func (s *Service) insertPlayerAvatars(ctx context.Context, tx *sql.Tx, playerID int, username string) error {
 	const op = "game.Service.insertPlayerAvatars"
 
 	result, err := tx.ExecContext(ctx, `
@@ -130,7 +130,7 @@ func (s *Service) insertPlayerAvatars(ctx context.Context, tx *sql.Tx, playerID 
 				1,
 				0
 			from avatar as av;
-		`, playerID, playerOID.Int64())
+		`, playerID, username)
 	if s.store.IsErrConstraintUnique(err) {
 		return ErrCreatePlayerAccountFailed
 	}

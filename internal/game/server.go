@@ -83,6 +83,7 @@ func NewServer(logger *slog.Logger, svc *services.Service) *Server {
 	handleUser(usermessagetype.GET_AVATARS, handler.GetAvatars)
 	handleUser(usermessagetype.GET_AVATAR_ITEMS, handler.GetAvatarItems)
 	handleUser(usermessagetype.UPDATE_PLAYER_ACTIVE_AVATAR, handler.UpdatePlayerActiveAvatar)
+	handleUser(usermessagetype.UPDATE_AVATAR_NAME, handler.UpdateAvatarName)
 
 	// ── Outfits ──────────────────────────────────────────────────────────────────
 	handleUser(usermessagetype.GET_OUTFITS, handler.GetOutfits)
@@ -111,6 +112,7 @@ func NewServer(logger *slog.Logger, svc *services.Service) *Server {
 	handleSync(syncmessagetype.MOVE_PLAYER, handler.MovePlayer)
 	handleSync(syncmessagetype.ACTION, handler.SyncAction)
 	handleSync(syncmessagetype.HEARTBEAT_NOTIFY, handler.HeartbeatNotify)
+	handleSync(syncmessagetype.UPDATE_USER_FRIENDS, handler.UpdateUserFriends)
 
 	// ── Social ───────────────────────────────────────────────────────────────────
 	handleUser(usermessagetype.GET_OTHER_PLAYER_DETAILS, handler.GetOtherPlayerDetails)
@@ -119,6 +121,8 @@ func NewServer(logger *slog.Logger, svc *services.Service) *Server {
 	handleUser(usermessagetype.GET_ANNOUNCEMENTS, handler.GetAnnouncements)
 	handleUser(usermessagetype.GET_ONLINE_STATUSES, handler.GetOnlineStatuses)
 	handleUser(usermessagetype.GET_FRIENDSHIP_REQUEST_COUNTS, handler.GetFriendshipRequestCounts)
+	handleUser(usermessagetype.GET_ACTIVE_FRIEND_LIST, handler.GetActiveFriendList)
+	handleUser(usermessagetype.GET_BLOCKED_PLAYERS, handler.GetBlockedPlayers)
 	handleUser(usermessagetype.LIST_LIMITS, handler.ListLimits)
 	handleUser(usermessagetype.GET_HOME_INVITATIONS, handler.GetHomeInvitations)
 	handleUser(usermessagetype.GET_NOTIFICATION_BY_PLAYER_ID, handler.GetNotificationByPlayerID)
@@ -136,6 +140,7 @@ func NewServer(logger *slog.Logger, svc *services.Service) *Server {
 	handleUser(usermessagetype.GET_NPCS, handler.GetNPCs)
 	handleUser(usermessagetype.GET_ALL_NPCS, handler.GetNPCs)
 	handleUser(usermessagetype.GET_NPCS_WITH_QUEST_OFFER, handler.GetNPCsWithQuestOffer)
+	handleUser(usermessagetype.GET_NPCS_BY_CHILD_HIERARCHIES, handler.GetNPCsByChildHierarchies)
 	handleUser(usermessagetype.GET_PLAYER_QUESTS, handler.GetPlayerQuests)
 	handleUser(usermessagetype.GET_PLAYER_MISSIONS, handler.GetPlayerMissions)
 	handleUser(usermessagetype.GET_CMS_MISSIONS, handler.GetCMSMissions)
@@ -143,6 +148,7 @@ func NewServer(logger *slog.Logger, svc *services.Service) *Server {
 	handleUser(usermessagetype.ADD_EVENT, handler.AddEvent)
 	handleUser(usermessagetype.GET_PLAYER_QUESTS_BY_QUEST_IDS, handler.GetPlayerQuestsByOIDs)
 	handleUser(usermessagetype.GET_QUEST_FROM_PARENT, handler.GetQuestFromParent)
+	handleUser(usermessagetype.GET_QUEST_ALL_FROM_PARENT, handler.GetQuestAllFromParent)
 	handleUser(usermessagetype.CREATE_QUEST, handler.CreateQuest)
 	handleUser(usermessagetype.ACCEPT_QUEST, handler.AcceptQuest)
 	handleUser(usermessagetype.START_QUEST, handler.StartQuest)
