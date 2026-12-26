@@ -17,6 +17,37 @@
   </p>
 
   <section>
+    <h3>Settings</h3>
+    <p>
+      <code>Avatar_SlotIds.txt</code> is a slot registry for wearable/equippable avatar parts.
+      Also imported to the <code>avatar_slot</code> SQL table.
+      <br>
+      <code>PlayerEmotes.txt</code> lists the player emotes with their animations and sounds.
+      It needs the <code>Config_Text</code> type.
+      <br>
+      <code>NPCStore.txt</code> has the tooltips of the NPC store window.
+      It needs the <code>Config_Text</code> type.
+      <br>
+      <code>Main_Localization.txt</code> is a localization file for buttons and main text.
+      <br>
+      <code>GameConfig.txt</code> has the client settings: the maximum levels, the heartbeat and inactivity times.
+      Without it the client takes its built-in one, with <code>MaxXPLevel</code> 50.
+      <br>
+      <code>GeneralTaskConfiguration.txt</code> has the settings of the arrow to the nearest quest item
+      and the treasure distance. Without it the arrow is not shown.
+    </p>
+  </section>
+
+  <section>
+    <h3>Dressing Room</h3>
+    <p>
+      <code>DressYourZing_Layout.txt</code> is the dressing room UI layout.
+      <br>
+      <code>Dress_your_pet.unity3d</code> is the preloaded dressing room scene.
+    </p>
+  </section>
+
+  <section>
     <h3>Core</h3>
     <p>
       <code>Player_Base.unity3d</code> is the base Zing rig with shared animations.
@@ -24,34 +55,6 @@
       <code>PlayerCamera.unity3d</code> is the player camera prefab.
       <br>
       <code>ShadersList.unity3d</code> contains some special shaders. Other shaders are built into the client.
-      <br>
-      <code>GameConfig.txt</code> has the client settings: the maximum levels, the heartbeat and inactivity times.
-      Without it the client takes its built-in one, with <code>MaxXPLevel</code> 50.
-      <br>
-      <code>PlayerEmotes.txt</code> lists the player emotes with their animations and sounds.
-      It needs the <code>Config_Text</code> type.
-      <br>
-      <code>NPCStore.txt</code> has the tooltips of the NPC store window.
-      It needs the <code>Config_Text</code> type.
-    </p>
-  </section>
-
-  <section>
-    <h3>Dressing Room</h3>
-    <p>
-      <code>Dress_your_pet.unity3d</code> is the preloaded dressing room scene.
-      <br>
-      <code>DressYourZing_Layout.txt</code> is the dressing room UI layout.
-      <br>
-      <code>Avatar_SlotIds.txt</code> is a slot registry for wearable/equippable avatar parts.
-      Also imported to the <code>avatar_slot</code> SQL table.
-    </p>
-  </section>
-
-  <section>
-    <h3>Localization</h3>
-    <p>
-      <code>Main_Localization.txt</code> is a localization file for buttons and main text.
     </p>
   </section>
 
@@ -64,32 +67,24 @@
       <br>
       <code>minimap_base.unity3d</code> is the zone map base mesh and texture.
       <br>
-      <code>Arrow.unity3d</code> is the arrow to the nearest quest item, <code>GeneralTaskConfiguration.txt</code> has its
-      settings and the treasure distance. Without them the arrow is not shown.
+      <code>dock_up.unity3d</code> and <code>dock_down.unity3d</code> are panel slide sounds.
       <br>
       <code>syst019_arrow.unity3d</code>, <code>syst019_map.unity3d</code> and <code>syst019_shovel.unity3d</code>
       are the treasure hunt arrow, map and shovel models.
       <br>
       <code>Crown.unity3d</code> is the crown shown above the mob quest leader.
-    </p>
-  </section>
-
-  <section>
-    <h3>Sounds</h3>
-    <p>
-      <code>dock_up.unity3d</code> and <code>dock_down.unity3d</code> are panel slide sounds.
       <br>
-      <code>fanfare.unity3d</code> is the prize wheel win sound.
+      <code>Arrow.unity3d</code> is the arrow to the nearest quest item.
     </p>
   </section>
 
   <section>
     <h3>Quest Rewards</h3>
     <p>
-      <code>Reward_scene_overall.unity3d</code> is the camera and the player point of the reward scene next to the NPC.
-      <br>
       <code>RewardUIPane.unity3d</code> is the quest reward dialog,
       and <code>RewardItem.unity3d</code> is a reward item row inside it.
+      <br>
+      <code>Reward_scene_overall.unity3d</code> is the camera and the player point of the reward scene next to the NPC.
       <br>
       <code>Award_XP.png</code>, <code>Award_Coins.png</code> and <code>Award_RP.png</code> are the reward icons.
       <br>
@@ -102,6 +97,8 @@
   <section>
     <h3>NPC and Crafting UI</h3>
     <p>
+      <code>NPC_&lt;Name&gt;.png</code> are the portraits of the NPCs for the Skills List and the quest windows.
+      <br>
       <code>NPC_Hint.unity3d</code> is the NPC hint bubble.
       <br>
       <code>NPC_Choice.unity3d</code> is an NPC skill entry.
@@ -134,26 +131,25 @@
       <code>NPCtheNix001.unity3d</code> to <code>NPCtheNix006.unity3d</code> are the zone Nix,
       <code>NixSpawnpoints.unity3d</code> are their spawn points.
       <br>
-      <code>ninjaSpawnIn_comboAnim.unity3d</code> and <code>ninjaSpawnOut_comboAnim.unity3d</code> are the spawn smoke,
-      <code>&lt;spawn point&gt;_Loop_comboAnim.unity3d</code> are the spawn point props.
-      They need the <code>Nix_Animation_Unity3D</code> type and exact names.
-      <br>
-      The hash-named <code>Nix_Animation_Unity3D</code> bundles are the Nix body animations (<code>theNix_*</code>
-      inside),
-      only their type matters.
-      <br>
       <code>ScreenNix001.unity3d</code> to <code>ScreenNix006.unity3d</code> are the Nix over mini-games,
       with <code>ScreenNixSpawnpoints.unity3d</code> and <code>ScreenNixLight.unity3d</code>.
       <code>ScreenNix004.unity3d</code> is missing from the cache.
       <br>
       <code>nixsounds.unity3d</code> are the Nix sounds, <code>nixShieldExplode.unity3d</code> is the shield explosion.
+      <br>
+      <code>ninjaSpawnIn_comboAnim.unity3d</code> and <code>ninjaSpawnOut_comboAnim.unity3d</code> are the spawn smoke,
+      <code>&lt;spawn point&gt;_Loop_comboAnim.unity3d</code> are the spawn point props.
+      They need the <code>Nix_Animation_Unity3D</code> type and exact names.
+      <br>
+      The hash-named <code>Nix_Animation_Unity3D</code> bundles are the Nix body animations (<code>theNix_*</code> inside),
+      only their type matters.
     </p>
   </section>
 
   <section>
     <h3>UI Skins</h3>
     <p>
-      A skin is a <code>&lt;skin&gt;.txt</code> file and a <code>&lt;texture&gt;.unity3d</code> bundle,
+      A skin is a <code>&lt;skin&gt;.txt</code> file and its texture, a <code>.unity3d</code> bundle or a <code>.png</code>,
       the texture name is in the skin file. Without a skin the window has no background.
       <br>
       <code>Task_dialogue_Texture</code> is the NPC speech bubble.
@@ -169,6 +165,34 @@
       <code>Driving_Texture</code> (texture <code>Driving_Texture_Image</code>),
       <code>microEggdrop_texture</code> and <code>microThrowing_texture</code> (textures <code>*_Img</code>)
       are the windows of the car, egg drop and throwing mini-games.
+    </p>
+  </section>
+
+  <section>
+    <h3>Quest Microgames</h3>
+    <p>
+      These skins are for the games from the <code>Microgame</code> field of a quest file.
+      The pictures of a single quest are in the container of its NPC.
+      <br>
+      <code>MicroButtons_Texture</code> (texture <code>MicroButtons_Image</code>) is the buttons
+      of <code>SequenceMatcher</code> and <code>SequenceSimon</code>.
+      <br>
+      <code>MicroTimingButtons_Texture</code> is the buttons of <code>BarMatch</code> and <code>Matcher</code>.
+      <br>
+      <code>MicroMatching_Texture</code> and <code>MicroMatchingIconRings_Texture</code> are the window
+      and the icon rings of <code>Matcher</code>.
+      <br>
+      <code>MicroSwapping_Texture</code> (texture <code>MicroSwapping</code>) is the window
+      of <code>SequenceMatcher</code>, the game with swapped cards.
+      <br>
+      <code>MicroSimon_Texture</code> is the window of <code>SequenceSimon</code>, the game with a repeated sequence.
+      <br>
+      <code>SwapPuzzle_Texture</code> and <code>JigSaw_Texture</code> are the windows of <code>PuzzleGame</code>:
+      the rotated tiles (<code>PuzzleRotate</code>) and the jigsaw (<code>PuzzleJigSaw</code>).
+      <br>
+      <code>PuzzleJigsaw_Bitmap_001.png</code> is the shape of the jigsaw pieces.
+      <br>
+      <code>GoodJob_Texture</code> is the window after a won game.
     </p>
   </section>
 

@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 
 	"github.com/dv1x3r/amazing-core/internal/lib/wrap"
@@ -166,16 +167,35 @@ func (s *Service) AddOutfitItems(ctx context.Context, playerOID, outfitOID types
 	}
 	defer tx.Rollback()
 
+	var playerID, outfitID int
+	err = tx.QueryRowContext(ctx, `
+			select pl.id, po.id
+			from player_avatar_outfit as po
+			join player_avatar as pa on pa.id = po.player_avatar_id
+			join player as pl on pl.id = pa.player_id
+			where po.gsfoid = ? and pl.gsfoid = ?;
+		`, outfitOID, playerOID).Scan(&playerID, &outfitID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return wrap.IfErr(op, err)
+	}
+
 	for i, inventoryOID := range inventoryOIDs {
-		_, err := tx.ExecContext(ctx, `
+		var slotID int
+		err := tx.QueryRowContext(ctx, `select id from avatar_slot where gsfoid = ?;`, slotOIDs[i]).Scan(&slotID)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return wrap.IfErr(op, err)
+		}
+		_, err = tx.ExecContext(ctx, `
 				update player_item
-				set player_avatar_outfit_id = po.id, avatar_slot_id = avs.id
-				from player_avatar_outfit as po
-				join player_avatar as pa on pa.id = po.player_avatar_id
-				join avatar_slot as avs on avs.gsfoid = ?
-				where po.gsfoid = ? and pa.player_id = player_item.player_id
-					and player_item.gsfoid = ? and player_item.player_id = (select id from player where gsfoid = ?);
-			`, slotOIDs[i], outfitOID, inventoryOID, playerOID)
+				set player_avatar_outfit_id = ?, avatar_slot_id = ?
+				where gsfoid = ? and player_id = ?;
+			`, outfitID, slotID, inventoryOID, playerID)
 		if err != nil {
 			return wrap.IfErr(op, err)
 		}

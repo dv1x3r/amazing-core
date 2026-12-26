@@ -112,8 +112,7 @@ func (s *Service) getAssetContainer(ctx context.Context, containerID int, platfo
 		Query: `
 			select
 				cp.pkg_container_id,
-				coalesce(c.ptag, '') as ptag,
-				c.created_at
+				coalesce(c.ptag, '') as ptag
 			from asset_container_package as cp
 			join asset_container as c on c.id = cp.pkg_container_id
 			where cp.container_id = ?
@@ -121,7 +120,7 @@ func (s *Service) getAssetContainer(ctx context.Context, containerID int, platfo
 		`,
 		Args: []any{containerID},
 		Scan: func(rows *sql.Rows, r *pkgRow) error {
-			return rows.Scan(&r.containerID, &r.pkg.PTag, &r.pkg.CreatedDate)
+			return rows.Scan(&r.containerID, &r.pkg.PTag)
 		},
 	})
 	if err != nil {

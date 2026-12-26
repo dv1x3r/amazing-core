@@ -20,12 +20,11 @@ type Quest struct {
 	YardNPC    w2.Dropdown      `json:"yard_npc"`
 	Ordinal    int              `json:"ordinal"`
 	Name       w2.Field[string] `json:"name"`
+	Repeatable w2.Field[bool]   `json:"repeatable"`
 	XP         w2.Field[int]    `json:"xp"`
 	Coins      w2.Field[int]    `json:"coins"`
 	NPCPoints  w2.Field[int]    `json:"npc_points"`
 	Cooldown   w2.Field[int]    `json:"cooldown"`
-	Repeatable w2.Field[bool]   `json:"repeatable"`
-	Steps      int              `json:"steps"`
 }
 
 func (s *Service) GetQuestGrid(ctx context.Context, req w2.GetGridRequest, npcID int) (w2.GetGridResponse[Quest], error) {
@@ -45,7 +44,6 @@ func (s *Service) GetQuestGrid(ctx context.Context, req w2.GetGridRequest, npcID
 			"q.npc_points",
 			"q.cooldown",
 			"q.repeatable",
-			"(select count(*) from quest as s where s.parent_id = q.id) as steps",
 		},
 		Build: func(sb *sqlbuilder.SelectBuilder, opts w2db.GetGridBuildOptions) {
 			sb.Join("asset_container as ac", "ac.id = q.container_id")
@@ -69,7 +67,6 @@ func (s *Service) GetQuestGrid(ctx context.Context, req w2.GetGridRequest, npcID
 				&record.NPCPoints,
 				&record.Cooldown,
 				&record.Repeatable,
-				&record.Steps,
 			)
 		},
 	})

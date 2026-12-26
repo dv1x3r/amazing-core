@@ -53,21 +53,21 @@ const dashboardSidebar = new w2sidebar({
           },
         },
         {
-          id: 'asset-files',
-          text: 'Asset Files',
-          icon: 'fa fa-file',
-          onClick: async function() {
-            const module = await import('./widgets/blob_db.js')
-            setDashboardWidget(module.createBlobLayout)
-          },
-        },
-        {
           id: 'asset-containers',
           text: 'Asset Containers',
           icon: 'fa fa-folder-open',
           onClick: async function() {
             const module = await import('./widgets/containers.js')
             setDashboardWidget(module.createContainerLayout)
+          },
+        },
+        {
+          id: 'asset-files',
+          text: 'Asset Files (blob.db)',
+          icon: 'fa fa-file',
+          onClick: async function() {
+            const module = await import('./widgets/blob_db.js')
+            setDashboardWidget(module.createBlobLayout)
           },
         },
         {
@@ -121,6 +121,15 @@ const dashboardSidebar = new w2sidebar({
           onClick: async function() {
             const module = await import('./widgets/quests.js')
             setDashboardWidget(module.createQuestLayout)
+          },
+        },
+        {
+          id: 'wheel-prizes',
+          text: 'Wheel Prizes',
+          icon: 'fa fa-gift',
+          onClick: async function() {
+            const module = await import('./widgets/wheel_prizes.js')
+            setDashboardWidget(module.createWheelPrizeLayout)
           },
         },
       ],

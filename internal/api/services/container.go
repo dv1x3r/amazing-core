@@ -23,16 +23,15 @@ var (
 )
 
 type Container struct {
-	ID        int              `json:"id"`
-	OID       w2.Field[string] `json:"oid"`
-	OIDType   w2.Dropdown      `json:"oid_type"`
-	OIDStr    string           `json:"oid_str"`
-	Name      w2.Field[string] `json:"name"`
-	PTag      w2.Field[string] `json:"ptag"`
-	Icon      string           `json:"icon"`
-	Assets    int              `json:"assets"`
-	Packages  int              `json:"packages"`
-	CreatedAt w2.UnixTime      `json:"created_at"`
+	ID       int              `json:"id"`
+	OID      w2.Field[string] `json:"oid"`
+	OIDType  w2.Dropdown      `json:"oid_type"`
+	OIDStr   string           `json:"oid_str"`
+	Name     w2.Field[string] `json:"name"`
+	PTag     w2.Field[string] `json:"ptag"`
+	Icon     string           `json:"icon"`
+	Assets   int              `json:"assets"`
+	Packages int              `json:"packages"`
 }
 
 type ContainerAsset struct {
@@ -63,7 +62,6 @@ func (s *Service) GetContainerGrid(ctx context.Context, req w2.GetGridRequest) (
 			"c.ptag",
 			"coalesce(a.assets, 0) as assets",
 			"coalesce(p.packages, 0) as packages",
-			"c.created_at",
 			"icon.cdnid",
 		},
 		Where: map[string]string{
@@ -74,15 +72,14 @@ func (s *Service) GetContainerGrid(ctx context.Context, req w2.GetGridRequest) (
 			"ptag":     "c.ptag",
 		},
 		OrderBy: map[string]string{
-			"id":         "c.id",
-			"oid":        "c.gsfoid",
-			"oid_type":   "ot.name",
-			"oid_str":    "c.gsfoid",
-			"name":       "c.name",
-			"ptag":       "c.ptag",
-			"assets":     "a.assets",
-			"packages":   "p.packages",
-			"created_at": "c.created_at",
+			"id":       "c.id",
+			"oid":      "c.gsfoid",
+			"oid_type": "ot.name",
+			"oid_str":  "c.gsfoid",
+			"name":     "c.name",
+			"ptag":     "c.ptag",
+			"assets":   "a.assets",
+			"packages": "p.packages",
 		},
 		Build: func(sb *sqlbuilder.SelectBuilder, _ w2db.GetGridBuildOptions) {
 			sb.JoinWithOption(sqlbuilder.LeftJoin,
@@ -113,7 +110,6 @@ func (s *Service) GetContainerGrid(ctx context.Context, req w2.GetGridRequest) (
 				&record.PTag,
 				&record.Assets,
 				&record.Packages,
-				&record.CreatedAt,
 				&icon,
 			); err != nil {
 				return err

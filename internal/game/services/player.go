@@ -47,6 +47,7 @@ func (s *Service) GetPlayerInfoTO(ctx context.Context, playerOID types.OID) (typ
 	row := s.store.DB().QueryRowContext(ctx, `
 			select
 				pl.username,
+				pl.family_name,
 				coalesce(pl.is_chat_allowed, 1),
 				pl.is_qa
 			from player as pl
@@ -56,6 +57,7 @@ func (s *Service) GetPlayerInfoTO(ctx context.Context, playerOID types.OID) (typ
 	var playerInfo types.PlayerInfoTO
 	if err := row.Scan(
 		&playerInfo.PlayerName,
+		&playerInfo.WorldName,
 		&playerInfo.ChatAllowed,
 		&playerInfo.QA,
 	); err != nil {

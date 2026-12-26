@@ -25,31 +25,42 @@ func (s *Service) GetStatsTypes(ctx context.Context) ([]types.PlayerStatsType, e
 // GetPlayerStats returns a value for every statistic type, PlayerStatsUpdater throws on a type without a value.
 func (s *Service) GetPlayerStats(ctx context.Context, playerOID types.OID) ([]types.PlayerStats, error) {
 	const op = "game.Service.GetPlayerStats"
-	playerStats, err := w2db.SelectContext(ctx, s.store.DB(), w2db.SelectOptions[types.PlayerStats]{
-		Query: `
+
+	var xp, level, coins, epoints int32
+	err := s.store.DB().QueryRowContext(ctx, `
 			select
-				st.gsfoid,
-				case st.id
-					when ? then pl.xp
-					when ? then (select coalesce(max(el.id), 1) from experience_level as el where el.xp <= pl.xp)
-					when ? then pl.coins
-					when ? then pl.epoints
-					else 0
-				end
+				pl.xp,
+				(select coalesce(max(id), 1) from experience_level where xp <= pl.xp),
+				pl.coins,
+				pl.epoints
 			from player as pl
-			cross join player_stats_type as st
-			where pl.gsfoid = ?
-			order by st.id;
-		`,
-		Args: []any{
-			statstypevalue.EXPERIENCE, statstypevalue.LEVEL, statstypevalue.MONEY, statstypevalue.ESTORE,
-			playerOID,
-		},
-		Scan: func(rows *sql.Rows, ps *types.PlayerStats) error {
-			return rows.Scan(&ps.StatsTypeOID, &ps.Level)
-		},
-	})
-	return playerStats, wrap.IfErr(op, err)
+			where pl.gsfoid = ?;
+		`, playerOID).Scan(&xp, &level, &coins, &epoints)
+	if err != nil {
+		return nil, wrap.IfErr(op, err)
+	}
+
+	statsTypes, err := s.GetStatsTypes(ctx)
+	if err != nil {
+		return nil, wrap.IfErr(op, err)
+	}
+
+	playerStats := make([]types.PlayerStats, 0, len(statsTypes))
+	for _, st := range statsTypes {
+		ps := types.PlayerStats{StatsTypeOID: st.OID}
+		switch st.Value {
+		case statstypevalue.EXPERIENCE:
+			ps.Level = xp
+		case statstypevalue.LEVEL:
+			ps.Level = level
+		case statstypevalue.MONEY:
+			ps.Level = coins
+		case statstypevalue.ESTORE:
+			ps.Level = epoints
+		}
+		playerStats = append(playerStats, ps)
+	}
+	return playerStats, nil
 }
 
 // GetLevelExperience returns the experience the level and the next one start from.

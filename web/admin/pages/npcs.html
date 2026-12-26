@@ -30,12 +30,17 @@
       <code>Config_Text</code> and <code>Images</code> are the store skin.
       <code>Intro_Unity3D</code> is spawned with the NPC while Spring Bay is locked.
       <br>
-      <code>NPC_&lt;Name&gt;.png</code> in <code>Images</code> is the portrait for the quest windows, the client looks it up by this name.
+      <code>NPC_&lt;Name&gt;.png</code> in <code>Images</code> is the portrait for the Skills List and the quest windows,
+      the client looks it up by this name. Add it to the <b>Site Frame</b> too, to see it in every zone.
       <br>
       A picture with <code>JournalIcon</code> in its name is the portrait in the friends list of the journal.
       <br>
       <code>Prefab_Unity3D</code> with the <code>2D Sprite</code> group is the icon for the <b>Recipes</b> tab of the crafting window,
       only NPCs with it are listed there. The window opens with a click on a placed item of the <code>Crafting</code> category.
+      <br>
+      Any other file is found by its name, like a <b>Site Frame</b> file, but only after the zone of the NPC is loaded:
+      the pictures of the mini games in the quests of the NPC (<code>pict&lt;n&gt;.png</code>, <code>time&lt;n&gt;_texture</code>)
+      and the wheel of Karma.
     </p>
   </section>
 

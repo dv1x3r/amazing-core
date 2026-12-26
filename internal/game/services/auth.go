@@ -72,13 +72,23 @@ func (s *Service) createPlayer(ctx context.Context, username, password string) (
 		return types.OID{}, wrap.IfErr(op, err)
 	}
 
+	// The family name has three parts, the same as in the registration of the client (USWorldName).
+	var familyName string
+	for _, partType := range []string{"Family_1", "Family_2", "Family_3"} {
+		names, err := s.GetNStringsByType(ctx, partType, 1)
+		if err != nil {
+			return types.OID{}, wrap.IfErr(op, err)
+		}
+		familyName += strings.Join(names, "")
+	}
+
 	tx, err := s.store.DB().BeginTx(ctx, nil)
 	if err != nil {
 		return types.OID{}, wrap.IfErr(op, err)
 	}
 	defer tx.Rollback()
 
-	playerID, playerOID, err := s.insertPlayer(ctx, tx, username, passwordHash)
+	playerID, playerOID, err := s.insertPlayer(ctx, tx, username, passwordHash, familyName)
 	if err != nil {
 		return types.OID{}, wrap.IfErr(op, err)
 	}
@@ -102,21 +112,21 @@ func (s *Service) createPlayer(ctx context.Context, username, password string) (
 	return playerOID, nil
 }
 
-func (s *Service) insertPlayer(ctx context.Context, tx *sql.Tx, username, passwordHash string) (int, types.OID, error) {
+func (s *Service) insertPlayer(ctx context.Context, tx *sql.Tx, username, passwordHash, familyName string) (int, types.OID, error) {
 	const op = "game.Service.insertPlayer"
 
 	var playerID int
 	var playerOID types.OID
 	err := tx.QueryRowContext(ctx, `
-			insert into player (gsfoid, username, password, is_tutorial_completed, is_qa, max_outfits)
+			insert into player (gsfoid, username, password, family_name, is_tutorial_completed, is_qa, max_outfits)
 			values ((
 				select coalesce(max(p.gsfoid) + 1, t.min_oid)
 				from oid_type as t
 				left join player as p on p.gsfoid between t.min_oid and t.max_oid
 				where t.id = ?
-			), ?, ?, 1, 1, 1)
+			), ?, ?, ?, 1, 1, 1)
 			returning id, gsfoid;
-		`, oidtype.PLAYER, username, passwordHash).Scan(&playerID, &playerOID)
+		`, oidtype.PLAYER, username, passwordHash, familyName).Scan(&playerID, &playerOID)
 	if s.store.IsErrConstraintUnique(err) {
 		return 0, types.OID{}, ErrCreatePlayerAccountFailed
 	}
@@ -194,21 +204,26 @@ func (s *Service) insertPlayerAvatarOutfits(ctx context.Context, tx *sql.Tx, pla
 func (s *Service) insertPlayerEmotes(ctx context.Context, playerOID types.OID) error {
 	const op = "game.Service.insertPlayerEmotes"
 
-	_, err := s.store.DB().ExecContext(ctx, `
+	var playerID int
+	err := s.store.DB().QueryRowContext(ctx, `select id from player where gsfoid = ?;`, playerOID).Scan(&playerID)
+	if err != nil {
+		return wrap.IfErr(op, err)
+	}
+
+	_, err = s.store.DB().ExecContext(ctx, `
 			insert into player_item (gsfoid, player_id, item_id)
 			select
 				(select coalesce(max(gsfoid), 0) from player_item) + row_number() over (order by i.id),
-				pl.id,
+				?,
 				i.id
 			from item as i
-			join player as pl on pl.gsfoid = ?
 			where i.id in (
 				select icm.item_id
 				from item_category_map as icm
 				join item_category as ic on ic.id = icm.category_id
 				where ic.name in ('Dances', 'Feelings', 'Gestures', 'ShowOff')
-			) and i.id not in (select item_id from player_item where player_id = pl.id);
-		`, playerOID)
+			) and i.id not in (select item_id from player_item where player_id = ?);
+		`, playerID, playerID)
 	return wrap.IfErr(op, err)
 }
 

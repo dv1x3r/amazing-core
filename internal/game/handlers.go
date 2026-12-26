@@ -954,7 +954,7 @@ func (h *Handler) GetRuleCount(w gsf.ResponseWriter, r *gsf.Request) error {
 	})
 }
 
-// GetRuleCountList gives the rule counters: the NPC spawn points and the building stages of the player.
+// GetRuleCountList gives the rule counters: the NPC spawn points, the building stages of the player and the spins of Karma's Wheel.
 func (h *Handler) GetRuleCountList(w gsf.ResponseWriter, r *gsf.Request) error {
 	req := &messages.GetRuleCountListRequest{}
 	if err := r.Read(req); err != nil {
@@ -965,6 +965,10 @@ func (h *Handler) GetRuleCountList(w gsf.ResponseWriter, r *gsf.Request) error {
 		return err
 	}
 	stages, err := h.svc.GetPlayerBuildingStages(r.Context(), session.player.OID)
+	if err != nil {
+		return err
+	}
+	_, nextSpin, err := h.svc.GetWheelSpins(r.Context(), session.player.OID)
 	if err != nil {
 		return err
 	}
@@ -981,15 +985,25 @@ func (h *Handler) GetRuleCountList(w gsf.ResponseWriter, r *gsf.Request) error {
 			case "Counter.ConstructionStage":
 				// TODO: nothing raises the stage yet, the client has no rules for it
 				pair.B = gsf.NewNullable(stages[oid])
+			case "RespawnMaxCount":
+				pair.B = gsf.NewNullable[int64](services.WheelMaxSpins)
+			case "Respawn":
+				// The wheel shows the time to the next spin only when the count is 1.
+				pair.B = gsf.NewNullable(min(nextSpin, 1))
+			case "- RespawnInterval % Respawn@Evaluate:ModifiedTime.Time.MilliSecond RespawnInterval":
+				pair.B = gsf.NewNullable(nextSpin * 1000)
 			}
-			// TODO: other expressions (wheel respawn timers) are not evaluated yet
 		}
 		res.ItemPairs = append(res.ItemPairs, pair)
 	}
 	return w.Write(res)
 }
 
+// skillsListOID is the rule of the Skills List window, the client has it in the code (USPopulateNPCGrid.uiRPTracker).
+const skillsListOID = 311029849269838659
+
 // GetRuleInfo lets the quest dialog open and show the rewards, the other quest rules are not sent yet.
+// The Skills List asks for its rule before the NPCs, "Unlocked" enables the teleport to an NPC there and on the map.
 func (h *Handler) GetRuleInfo(w gsf.ResponseWriter, r *gsf.Request) error {
 	req := &messages.GetRuleInfoRequest{}
 	if err := r.Read(req); err != nil {
@@ -1005,6 +1019,11 @@ func (h *Handler) GetRuleInfo(w gsf.ResponseWriter, r *gsf.Request) error {
 		maps = append(maps, types.RuleProperty{ChildrenGroup: map[string][]types.RuleProperty{"AwardSets": {awardSet}}})
 	}
 	res := &messages.GetRuleInfoResponse{}
+	// The client breaks the Skills List without the properties.
+	res.Property.Properties = map[string]string{}
+	if req.ObjectOID == types.OIDFromInt64(skillsListOID) {
+		res.Property.Properties["Unlocked"] = "True"
+	}
 	// Task.RuleInfoHandler continues only with the "Maps" group.
 	res.Property.ChildrenGroup = map[string][]types.RuleProperty{"Maps": maps}
 	res.ObjectOID = req.ObjectOID
@@ -1032,6 +1051,29 @@ func (h *Handler) GetRuleInstanceInfo(w gsf.ResponseWriter, r *gsf.Request) erro
 	res := &messages.GetRuleInstanceInfoResponse{}
 	res.Property.ChildrenGroup = map[string][]types.RuleProperty{"Maps": {}}
 	res.InstanceOID = req.InstanceOID
+	return w.Write(res)
+}
+
+// GetRuleInstanceData gives Karma's Wheel its spins and prizes.
+func (h *Handler) GetRuleInstanceData(w gsf.ResponseWriter, r *gsf.Request) error {
+	req := &messages.GetRuleInstanceDataRequest{}
+	if err := r.Read(req); err != nil {
+		return err
+	}
+	session, err := h.session(r)
+	if err != nil {
+		return err
+	}
+	res := &messages.GetRuleInstanceDataResponse{}
+	res.Property.ChildrenGroup = map[string][]types.RuleProperty{}
+	// The fishing and the multiplayer quests also send this message, they are not implemented.
+	if req.InstanceOID == services.WheelNPCOID {
+		items, err := h.svc.GetWheelItems(r.Context(), session.player.OID)
+		if err != nil {
+			return err
+		}
+		res.Property.ChildrenGroup["Registered"] = items
+	}
 	return w.Write(res)
 }
 
@@ -1126,12 +1168,21 @@ func (h *Handler) GetNPCsWithQuestOffer(w gsf.ResponseWriter, r *gsf.Request) er
 	return w.Write(&messages.GetNPCsWithQuestOfferResponse{NPCs: npcs})
 }
 
-// GetPlayerQuests answers the NPC with no player quests, the quest history is not implemented.
+// GetPlayerQuests gives Karma's Wheel its quest, only WheelGameManager sends this message.
+// It asks for the completed (5), available (1), accepted (2) and started (3) quests of Karma one after another.
+// The quest is always started and not stored, the server refills the wheel itself.
 func (h *Handler) GetPlayerQuests(w gsf.ResponseWriter, r *gsf.Request) error {
-	if err := r.Read(&messages.GetPlayerQuestsRequest{}); err != nil {
+	req := &messages.GetPlayerQuestsRequest{}
+	if err := r.Read(req); err != nil {
 		return err
 	}
-	return w.Write(&messages.GetPlayerQuestsResponse{PlayerQuests: []types.PlayerQuest{}})
+	res := &messages.GetPlayerQuestsResponse{PlayerQuests: []types.PlayerQuest{}}
+	if req.NPCOID == services.WheelNPCOID && req.Action == 3 {
+		playerQuest := types.PlayerQuest{OID: services.WheelNPCOID}
+		playerQuest.Quest.OID = services.WheelNPCOID
+		res.PlayerQuests = append(res.PlayerQuests, playerQuest)
+	}
+	return w.Write(res)
 }
 
 // GetPlayerQuestsByOIDs answers with no player quests, the quest history is not implemented.
@@ -1250,7 +1301,7 @@ func (h *Handler) StartQuest(w gsf.ResponseWriter, r *gsf.Request) error {
 	return w.Write(res)
 }
 
-// AddQuestItem counts a collected quest item for the task counter.
+// AddQuestItem counts a collected quest item for the task counter, or gives the prize of Karma's Wheel.
 // When every amount is collected, the QuestCompleted notification follows the response.
 func (h *Handler) AddQuestItem(w gsf.ResponseWriter, r *gsf.Request) error {
 	req := &messages.AddQuestItemRequest{}
@@ -1260,6 +1311,23 @@ func (h *Handler) AddQuestItem(w gsf.ResponseWriter, r *gsf.Request) error {
 	session, err := h.session(r)
 	if err != nil {
 		return err
+	}
+	res := &messages.AddQuestItemResponse{}
+	res.QuestInventoryOIDs = []types.OID{}
+	if req.PlayerQuestOID == services.WheelNPCOID {
+		// The client sends the spin with slot 0 and then the prize with its slot in X, the server spends the spin with the prize.
+		given, err := h.svc.SpinWheel(r.Context(), session.player.OID, req.ObjectPosition.X)
+		if err != nil {
+			return err
+		}
+		if given {
+			// PlayerStatsUpdater asks for the coins and the experience on this notification, not only on the heartbeat.
+			w.Notify(clientmessagetype.NOTIFICATION, &notify.Notification{
+				OID:  types.OID{Number: int64(notificationtype.AWARD_OFFERRED)},
+				POID: session.player.OID,
+			})
+		}
+		return w.Write(res)
 	}
 	completed, err := h.svc.AddPlayerQuestItem(r.Context(), session.player.OID, req.PlayerQuestOID, req.ItemOID, req.Count)
 	if err != nil {
@@ -1272,8 +1340,6 @@ func (h *Handler) AddQuestItem(w gsf.ResponseWriter, r *gsf.Request) error {
 			ObjectOID: req.PlayerQuestOID,
 		})
 	}
-	res := &messages.AddQuestItemResponse{}
-	res.QuestInventoryOIDs = []types.OID{}
 	return w.Write(res)
 }
 

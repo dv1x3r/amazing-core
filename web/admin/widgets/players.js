@@ -158,7 +158,19 @@ function createPlayerDetailsForm() {
         type: 'text',
         html: {
           label: 'ID',
-          attr: 'size="15" readonly',
+          attr: 'style="width:100%;" readonly',
+          span: 6,
+          column: 0,
+          group: 'System',
+        },
+      },
+      {
+        field: 'oid',
+        type: 'text',
+        disabled: selectedPlayerID == null,
+        html: {
+          label: 'Player OID',
+          attr: 'style="width:100%;" placeholder="Automatic"',
           span: 6,
           column: 0,
         },
@@ -168,18 +180,7 @@ function createPlayerDetailsForm() {
         type: 'datetime',
         html: {
           label: 'Created Date',
-          attr: 'readonly',
-          span: 6,
-          column: 0,
-        },
-      },
-      {
-        field: 'oid',
-        type: 'text',
-        disabled: selectedPlayerID == null,
-        html: {
-          label: 'Player OID',
-          attr: 'size="20" placeholder="Automatic"',
+          attr: 'style="width:100%;" readonly',
           span: 6,
           column: 0,
         },
@@ -190,6 +191,20 @@ function createPlayerDetailsForm() {
         disabled: selectedPlayerID == null,
         html: {
           label: 'Username',
+          attr: 'style="width:100%;"',
+          span: 6,
+          column: 0,
+          group: 'Details',
+        },
+      },
+      {
+        field: 'family_name',
+        type: 'text',
+        required: true,
+        disabled: selectedPlayerID == null,
+        html: {
+          label: 'Family Name',
+          attr: 'style="width:100%;"',
           span: 6,
           column: 0,
         },
@@ -201,9 +216,65 @@ function createPlayerDetailsForm() {
         disabled: selectedPlayerID == null,
         html: {
           label: 'Active Avatar',
-          attr: 'placeholder="Type to search..."',
+          attr: 'style="width:100%;" placeholder="Type to search..."',
           span: 6,
           column: 0,
+        },
+      },
+      {
+        field: 'max_outfits',
+        type: 'int',
+        disabled: selectedPlayerID == null,
+        html: {
+          label: 'Max Outfits',
+          attr: 'style="width:100%;"',
+          span: 6,
+          column: 0,
+        },
+      },
+      {
+        field: 'wheel_spins_from',
+        type: 'datetime',
+        disabled: selectedPlayerID == null,
+        html: {
+          label: 'Wheel Timer Start',
+          attr: 'style="width:100%;" placeholder="All spins"',
+          span: 6,
+          column: 0,
+        },
+      },
+      {
+        field: 'xp',
+        type: 'int',
+        disabled: selectedPlayerID == null,
+        html: {
+          label: 'XP',
+          attr: 'style="width:100%;"',
+          span: 6,
+          column: 1,
+          group: 'Progress',
+        },
+      },
+      {
+        field: 'coins',
+        type: 'int',
+        disabled: selectedPlayerID == null,
+        html: {
+          label: 'Coins',
+          attr: 'style="width:100%;"',
+          span: 6,
+          column: 1,
+        },
+      },
+      {
+        field: 'epoints',
+        type: 'int',
+        disabled: selectedPlayerID == null,
+        html: {
+          label: 'ePoints',
+          attr: 'style="width:100%;"',
+          span: 6,
+          column: 1,
         },
       },
       {
@@ -212,8 +283,9 @@ function createPlayerDetailsForm() {
         disabled: selectedPlayerID == null,
         html: {
           label: 'Tutorial Completed',
-          span: 2,
-          column: 0,
+          span: 6,
+          column: 1,
+          group: 'Flags',
         },
       },
       {
@@ -222,8 +294,8 @@ function createPlayerDetailsForm() {
         disabled: selectedPlayerID == null,
         html: {
           label: 'Chat Allowed',
-          span: 2,
-          column: 0,
+          span: 6,
+          column: 1,
         },
       },
       {
@@ -232,48 +304,8 @@ function createPlayerDetailsForm() {
         disabled: selectedPlayerID == null,
         html: {
           label: 'Is QA',
-          span: 2,
-          column: 0,
-        },
-      },
-      {
-        field: 'max_outfits',
-        type: 'int',
-        html: {
-          label: 'Max Outfits',
-          attr: 'size="15"',
           span: 6,
-          column: 0,
-        },
-      },
-      {
-        field: 'xp',
-        type: 'int',
-        html: {
-          label: 'XP',
-          attr: 'size="15"',
-          span: 6,
-          column: 0,
-        },
-      },
-      {
-        field: 'coins',
-        type: 'int',
-        html: {
-          label: 'Coins',
-          attr: 'size="15"',
-          span: 6,
-          column: 0,
-        },
-      },
-      {
-        field: 'epoints',
-        type: 'int',
-        html: {
-          label: 'ePoints',
-          attr: 'size="15"',
-          span: 6,
-          column: 0,
+          column: 1,
         },
       },
     ],

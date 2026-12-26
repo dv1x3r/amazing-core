@@ -136,6 +136,7 @@ func NewServer(logger *slog.Logger, svc *services.Service) *Server {
 	handleUser(usermessagetype.GET_RULE_INFO, handler.GetRuleInfo)
 	handleUser(usermessagetype.GET_RULE_INFO_LIST, handler.GetRuleInfoList)
 	handleUser(usermessagetype.GET_RULE_INSTANCE_INFO, handler.GetRuleInstanceInfo)
+	handleUser(usermessagetype.GET_RULE_INSTANCE_DATA, handler.GetRuleInstanceData)
 	handleUser(usermessagetype.GET_NPC_RELATIONSHIPS, handler.GetNPCRelationships)
 	handleUser(usermessagetype.GET_NPC_RELATIONSHIP_LEVELS, handler.GetNPCRelationshipLevels)
 	handleUser(usermessagetype.GET_NPCS, handler.GetNPCs)

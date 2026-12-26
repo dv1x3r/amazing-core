@@ -3,7 +3,7 @@ import { w2form, w2grid, w2layout, w2popup } from '/lib/w2ui.es6.min.js'
 export function createBlobLayout() {
   const grid = new w2grid({
     name: 'blobGrid',
-    header: '<i class="fa fa-file"></i> Asset Files',
+    header: '<i class="fa fa-file"></i> Asset Files (blob.db)',
     url: {
       get: '/api/v1/blob/grid',
       remove: '/api/v1/blob/remove',

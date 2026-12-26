@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"time"
 
 	"github.com/dv1x3r/amazing-core/internal/lib/wrap"
 	"github.com/dv1x3r/amazing-core/internal/network/gsf/types"
@@ -30,7 +31,9 @@ type PlayerDetails struct {
 	ID                  int         `json:"id"`
 	OID                 string      `json:"oid"`
 	Username            string      `json:"username"`
+	FamilyName          string      `json:"family_name"`
 	CreatedAt           w2.UnixTime `json:"created_at"`
+	WheelSpinsFrom      w2.UnixTime `json:"wheel_spins_from"`
 	IsTutorialCompleted bool        `json:"is_tutorial_completed"`
 	IsChatAllowed       bool        `json:"is_chat_allowed"`
 	IsQA                bool        `json:"is_qa"`
@@ -84,7 +87,9 @@ func (s *Service) GetPlayerDetailsForm(ctx context.Context, req w2.GetFormReques
 			"p.id",
 			"p.gsfoid",
 			"p.username",
+			"p.family_name",
 			"p.created_at",
+			"nullif(p.wheel_spins_from, 0) as wheel_spins_from",
 			"p.is_tutorial_completed",
 			"p.is_chat_allowed",
 			"p.is_qa",
@@ -103,7 +108,9 @@ func (s *Service) GetPlayerDetailsForm(ctx context.Context, req w2.GetFormReques
 				&record.ID,
 				&record.OID,
 				&record.Username,
+				&record.FamilyName,
 				&record.CreatedAt,
+				&record.WheelSpinsFrom,
 				&record.IsTutorialCompleted,
 				&record.IsChatAllowed,
 				&record.IsQA,
@@ -126,12 +133,17 @@ func (s *Service) UpdatePlayerDetails(ctx context.Context, req w2.SaveFormReques
 	const op = "api.Service.UpdatePlayerDetails"
 	playerAvatarID := req.Record.ActiveAvatar.ID.V
 	playerID := req.RecID
+	// An empty date is saved as 0, the player gets all the spins of the wheel.
+	if req.Record.WheelSpinsFrom.IsZero() {
+		req.Record.WheelSpinsFrom.Time = time.Unix(0, 0)
+	}
 	err := w2db.WithinTransactionContext(ctx, s.store.DB(), func(ctx context.Context, tx *sql.Tx) error {
 		affected, err := w2db.UpdateContext(ctx, tx, w2db.UpdateOptions{
 			Update: "player",
 			Values: map[string]any{
 				"gsfoid":                oidOrNext(w2.NewField(req.Record.OID), "player", oidtype.PLAYER),
 				"username":              req.Record.Username,
+				"family_name":           req.Record.FamilyName,
 				"is_tutorial_completed": req.Record.IsTutorialCompleted,
 				"is_chat_allowed":       req.Record.IsChatAllowed,
 				"is_qa":                 req.Record.IsQA,
@@ -139,6 +151,7 @@ func (s *Service) UpdatePlayerDetails(ctx context.Context, req w2.SaveFormReques
 				"xp":                    req.Record.XP,
 				"coins":                 req.Record.Coins,
 				"epoints":               req.Record.EPoints,
+				"wheel_spins_from":      req.Record.WheelSpinsFrom,
 			},
 			Where: map[string]any{
 				"id": playerID,

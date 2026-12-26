@@ -138,16 +138,21 @@ func (s *Service) CreatePlayerQuest(ctx context.Context, playerOID, questOID typ
 	}
 	defer tx.Rollback()
 
-	var playerID, questID int
+	var playerID int
+	err = tx.QueryRowContext(ctx, `select id from player where gsfoid = ?;`, playerOID).Scan(&playerID)
+	if err != nil {
+		return types.OID{}, nil, wrap.IfErr(op, err)
+	}
+
+	var questID int
 	err = tx.QueryRowContext(ctx, `
-			select pl.id, q.id
-			from player as pl
-			cross join quest as q
+			select q.id
+			from quest as q
 			join asset_container as ac on ac.id = q.container_id
-			where pl.gsfoid = ? and ac.gsfoid = ? and q.parent_id is null;
-		`, playerOID, questOID).Scan(&playerID, &questID)
+			where ac.gsfoid = ? and q.parent_id is null;
+		`, questOID).Scan(&questID)
 	if errors.Is(err, sql.ErrNoRows) {
-		return types.OID{}, nil, wrap.IfErr(op, fmt.Errorf("quest %v of player %v: %w", questOID, playerOID, ErrQuestNotFound))
+		return types.OID{}, nil, wrap.IfErr(op, fmt.Errorf("quest %v: %w", questOID, ErrQuestNotFound))
 	}
 	if err != nil {
 		return types.OID{}, nil, wrap.IfErr(op, err)

@@ -103,18 +103,6 @@ export function createQuestLayout() {
         render: 'text',
       },
       {
-        field: 'steps',
-        text: '# Steps',
-        size: '60px',
-        render: 'int',
-      },
-      {
-        field: 'repeatable',
-        text: 'Repeatable',
-        size: '80px',
-        render: 'toggle',
-      },
-      {
         field: 'container',
         text: 'Asset Container',
         size: '300px',
@@ -125,6 +113,12 @@ export function createQuestLayout() {
         text: 'Yard NPC',
         size: '120px',
         render: 'dropdown',
+      },
+      {
+        field: 'repeatable',
+        text: 'Repeatable',
+        size: '80px',
+        render: 'toggle',
       },
       {
         field: 'xp',

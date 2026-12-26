@@ -91,13 +91,6 @@ export function createContainerLayout() {
         size: '60px',
         sortable: true,
       },
-      {
-        field: 'created_at',
-        text: 'Created at',
-        size: '135px',
-        render: 'datetime',
-        sortable: true,
-      },
     ],
     defaultOperator: {
       'text': 'contains',

@@ -171,6 +171,12 @@ func (s *Service) BuyStoreItems(ctx context.Context, platform gsf.Platform, play
 	}
 	defer tx.Rollback()
 
+	var playerID int
+	err = tx.QueryRowContext(ctx, `select id from player where gsfoid = ?;`, playerOID).Scan(&playerID)
+	if err != nil {
+		return nil, nil, wrap.IfErr(op, err)
+	}
+
 	type house struct {
 		mazeOID     types.OID
 		houseOID    types.OID
@@ -184,12 +190,12 @@ func (s *Service) BuyStoreItems(ctx context.Context, platform gsf.Platform, play
 		var playerItemOID types.OID
 		err := tx.QueryRowContext(ctx, `
 				insert into player_item (gsfoid, player_id, item_id, quantity)
-				select (select coalesce(max(gsfoid), 0) + 1 from player_item), pl.id, i.id, 1
-				from player as pl
-				join item as i on i.container_id = (select id from asset_container where gsfoid = ?)
-				where pl.gsfoid = ?
+				select (select coalesce(max(gsfoid), 0) + 1 from player_item), ?, i.id, 1
+				from item as i
+				join asset_container as ac on ac.id = i.container_id
+				where ac.gsfoid = ?
 				returning id, item_id, gsfoid;
-			`, storeItem.ObjectOID, playerOID).Scan(&playerItemID, &itemID, &playerItemOID)
+			`, playerID, storeItem.ObjectOID).Scan(&playerItemID, &itemID, &playerItemOID)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil, wrap.IfErr(op, fmt.Errorf("item %v: %w", storeItem.ObjectOID, ErrStoreItemNotFound))
 		}
