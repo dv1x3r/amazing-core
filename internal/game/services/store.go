@@ -105,19 +105,25 @@ func (s *Service) GetStoreItems(ctx context.Context, platform gsf.Platform, stor
 	}
 	currency := currencies[0]
 
+	type row struct {
+		itemID   int
+		themeOID types.OID
+	}
 	query := `
-			select i.id
+			select i.id, tc.gsfoid
 			from npc_store_item as si
 			join npc as n on n.id = si.npc_id
 			join asset_container as ac on ac.id = n.container_id
 			join item as i on i.id = si.item_id
+			left join store_theme as st on st.id = i.store_theme_id
+			left join asset_container as tc on tc.id = st.container_id
 			where ac.gsfoid = ? and i.house_item_id is null
 			order by i.id;
 		`
 	containerOID := storeOID
 	if storeOID == WorldShopOID {
 		query = `
-			select i.id
+			select i.id, ac.gsfoid
 			from item as i
 			join store_theme as st on st.id = i.store_theme_id
 			join asset_container as ac on ac.id = st.container_id
@@ -126,20 +132,20 @@ func (s *Service) GetStoreItems(ctx context.Context, platform gsf.Platform, stor
 		`
 		containerOID = categoryOID
 	}
-	itemIDs, err := w2db.SelectContext(ctx, s.store.DB(), w2db.SelectOptions[int]{
+	itemRows, err := w2db.SelectContext(ctx, s.store.DB(), w2db.SelectOptions[row]{
 		Query: query,
 		Args:  []any{containerOID},
-		Scan: func(rows *sql.Rows, itemID *int) error {
-			return rows.Scan(itemID)
+		Scan: func(rows *sql.Rows, r *row) error {
+			return rows.Scan(&r.itemID, &r.themeOID)
 		},
 	})
 	if err != nil {
 		return nil, wrap.IfErr(op, err)
 	}
 
-	storeItems := make([]types.StoreItem, 0, len(itemIDs))
-	for _, itemID := range itemIDs {
-		item, err := s.GetItem(ctx, platform, itemID)
+	storeItems := make([]types.StoreItem, 0, len(itemRows))
+	for _, r := range itemRows {
+		item, err := s.GetItem(ctx, platform, r.itemID)
 		if err != nil {
 			return nil, wrap.IfErr(op, err)
 		}
@@ -157,6 +163,8 @@ func (s *Service) GetStoreItems(ctx context.Context, platform gsf.Platform, stor
 		storeItem.OID = item.OID
 		storeItem.AssetMap = types.AssetMap{}
 		storeItem.AssetPackages = []types.AssetPackage{}
+		// The client undresses the preview when the subcategory of the product changes.
+		storeItem.StoreTheme.OID = r.themeOID
 		storeItems = append(storeItems, storeItem)
 	}
 	return storeItems, nil
