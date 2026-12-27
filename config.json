@@ -11,8 +11,7 @@
     "assetDeliveryURL": "http://localhost:3000/cdn/",
     "syncServerIP": "localhost",
     "syncServerPort": 8182,
-    "brochat": false,
-    "winter": false
+    "brochat": false
   },
   "storage": {
     "blob": {

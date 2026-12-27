@@ -617,7 +617,7 @@ func (h *Handler) InitLocation(w gsf.ResponseWriter, r *gsf.Request) error {
 	}
 
 	// Not a zone: the location of a home is the OID of its owner, the visitors send it too.
-	res.Home, err = h.svc.GetPlayerHome(r.Context(), session.platform, req.LocOID, config.Get().Settings.Winter)
+	res.Home, err = h.svc.GetPlayerHome(r.Context(), session.platform, req.LocOID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return gsf.NewError(err, appcode.NOT_FOUND)
 	}
@@ -1012,8 +1012,12 @@ func (h *Handler) GetRuleCountList(w gsf.ResponseWriter, r *gsf.Request) error {
 // skillsListOID is the rule of the Skills List window, the client has it in the code (USPopulateNPCGrid.uiRPTracker).
 const skillsListOID = 311029849269838659
 
+// houseUpgradeOID is the rule of the Upgrade House button in the yard, the client has it in HomeEdit_Layout1.txt.
+const houseUpgradeOID = 289919226017501763
+
 // GetRuleInfo lets the quest dialog open and show the rewards, the other quest rules are not sent yet.
 // The Skills List asks for its rule before the NPCs, "Unlocked" enables the teleport to an NPC there and on the map.
+// The Upgrade House button is hidden without "Unlocked".
 func (h *Handler) GetRuleInfo(w gsf.ResponseWriter, r *gsf.Request) error {
 	req := &messages.GetRuleInfoRequest{}
 	if err := r.Read(req); err != nil {
@@ -1031,7 +1035,7 @@ func (h *Handler) GetRuleInfo(w gsf.ResponseWriter, r *gsf.Request) error {
 	res := &messages.GetRuleInfoResponse{}
 	// The client breaks the Skills List without the properties.
 	res.Property.Properties = map[string]string{}
-	if req.ObjectOID == types.OIDFromInt64(skillsListOID) {
+	if req.ObjectOID == types.OIDFromInt64(skillsListOID) || req.ObjectOID == types.OIDFromInt64(houseUpgradeOID) {
 		res.Property.Properties["Unlocked"] = "True"
 	}
 	// Task.RuleInfoHandler continues only with the "Maps" group.

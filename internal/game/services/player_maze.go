@@ -18,14 +18,13 @@ var ErrMazeItemNotFound = errors.New("maze item not found")
 // LoadMazeScene renames the entered interior to maze.interior.home, ZoneManager.AddMazes appends the OID.
 const houseMazeName = "maze.house"
 
-// The yard scenes, the client loads the HomeLot scenes from its build instead of downloading them.
+// The yard scenes, the client loads HomeLotSmall from its build instead of downloading it.
 const (
-	sceneHomeLotSmall  = "OTYxMTQ4NDU5NDE5MA"
-	sceneHomeLotWinter = "OTQ1MDc3NTY0MjEyNg"
-	sceneEmpty         = "OTYwNzA1NTQwOTE2Ng"
+	sceneHomeLotSmall = "OTYxMTQ4NDU5NDE5MA"
+	sceneEmpty        = "OTYwNzA1NTQwOTE2Ng"
 )
 
-func (s *Service) GetPlayerHome(ctx context.Context, platform gsf.Platform, ownerOID types.OID, winter bool) (*types.PlayerHome, error) {
+func (s *Service) GetPlayerHome(ctx context.Context, platform gsf.Platform, ownerOID types.OID) (*types.PlayerHome, error) {
 	const op = "game.Service.GetPlayerHome"
 
 	var yardOID types.OID
@@ -41,11 +40,7 @@ func (s *Service) GetPlayerHome(ctx context.Context, platform gsf.Platform, owne
 
 	// The Home.PlayerMaze.HomeTheme.AssetMap["Scene_Unity3D"] asset drives scene loading via
 	// LoadMazeCommand.cs -> LoadMainScene() -> AssetDownloadManager.cs -> LoadMainScene()
-	cdnid := sceneHomeLotSmall
-	if winter {
-		cdnid = sceneHomeLotWinter
-	}
-	scene, err := s.GetAssetByCDNID(ctx, cdnid)
+	scene, err := s.GetAssetByCDNID(ctx, sceneHomeLotSmall)
 	if err != nil {
 		return nil, wrap.IfErr(op, err)
 	}
@@ -306,6 +301,41 @@ func (s *Service) insertPlayerYard(ctx context.Context, tx *sql.Tx, playerID int
 				left join player_maze as pm on pm.gsfoid between t.min_oid and t.max_oid
 				where t.id = ?
 			), ?);
+		`, oidtype.PLAYER_MAZE, playerID)
+	return wrap.IfErr(op, err)
+}
+
+// insertPlayerHouse puts the first house with its interior in the middle of the yard, the door looks at the bridge.
+// The quests of Brick expect that the player has a house.
+func (s *Service) insertPlayerHouse(ctx context.Context, tx *sql.Tx, playerID int) error {
+	const op = "game.Service.insertPlayerHouse"
+
+	_, err := tx.ExecContext(ctx, `
+			insert into player_item (gsfoid, player_id, item_id, player_maze_id, position_x, position_y, position_z, rotation)
+			select
+				(select coalesce(max(gsfoid), 0) + 1 from player_item),
+				?,
+				i.id,
+				(select id from player_maze where player_id = ? and player_item_id is null),
+				27900, 1658, 43500, '(0.00, -0.71, 0.00, -0.71)'
+			from item as i
+			where i.name = 'Hilltop Home';
+		`, playerID, playerID)
+	if err != nil {
+		return wrap.IfErr(op, err)
+	}
+
+	_, err = tx.ExecContext(ctx, `
+			insert into player_maze (gsfoid, player_id, player_item_id, container_id)
+			select (
+				select coalesce(max(pm.gsfoid) + 1, t.min_oid)
+				from oid_type as t
+				left join player_maze as pm on pm.gsfoid between t.min_oid and t.max_oid
+				where t.id = ?
+			), pi.player_id, pi.id, i.interior_container_id
+			from player_item as pi
+			join item as i on i.id = pi.item_id
+			where pi.player_id = ? and i.interior_container_id is not null;
 		`, oidtype.PLAYER_MAZE, playerID)
 	return wrap.IfErr(op, err)
 }

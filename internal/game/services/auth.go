@@ -104,7 +104,10 @@ func (s *Service) createPlayer(ctx context.Context, username, password string) (
 	if err = s.insertPlayerYard(ctx, tx, playerID); err != nil {
 		return types.OID{}, wrap.IfErr(op, err)
 	}
-	// A new player starts only with the emotes, the other items are bought in the store.
+	if err = s.insertPlayerHouse(ctx, tx, playerID); err != nil {
+		return types.OID{}, wrap.IfErr(op, err)
+	}
+	// A new player starts only with the house and the emotes, the other items are bought in the store.
 	if err = tx.Commit(); err != nil {
 		return types.OID{}, wrap.IfErr(op, err)
 	}
