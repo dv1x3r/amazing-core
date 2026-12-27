@@ -148,29 +148,33 @@ func (s *Service) GetMazeItems(ctx context.Context, platform gsf.Platform, mazeO
 	}
 
 	type childRow struct {
-		parentID int
-		itemID   int
-		item     types.PlayerItem
+		parentID       int
+		itemID         int
+		item           types.PlayerItem
+		mountedOnHouse bool
 	}
 	children, err := w2db.SelectContext(ctx, s.store.DB(), w2db.SelectOptions[childRow]{
 		Query: `
-			select c.parent_player_item_id, c.item_id, c.gsfoid, c.quantity, coalesce(c.ordinal, 0)
+			select c.parent_player_item_id, c.item_id, c.gsfoid, c.quantity, coalesce(c.ordinal, 0),
+				h.interior_container_id is not null and i.house_item_id is null
 			from player_item as c
+			join item as i on i.id = c.item_id
 			join player_item as p on p.id = c.parent_player_item_id
+			join item as h on h.id = p.item_id
 			join player_maze as pm on pm.id = p.player_maze_id
 			where pm.gsfoid = ?
 			order by c.id;
 		`,
 		Args: []any{mazeOID},
 		Scan: func(rows *sql.Rows, r *childRow) error {
-			return rows.Scan(&r.parentID, &r.itemID, &r.item.OID, &r.item.Quantity, &r.item.Ordinal)
+			return rows.Scan(&r.parentID, &r.itemID, &r.item.OID, &r.item.Quantity, &r.item.Ordinal, &r.mountedOnHouse)
 		},
 	})
 	if err != nil {
 		return nil, wrap.IfErr(op, err)
 	}
 
-	items := make([]types.PlayerItem, 0, len(itemRows))
+	items := make([]types.PlayerItem, 0, len(itemRows)+len(children))
 	for _, r := range itemRows {
 		item, err := s.GetItem(ctx, platform, r.itemID)
 		if err != nil {
@@ -193,6 +197,11 @@ func (s *Service) GetMazeItems(ctx context.Context, platform gsf.Platform, mazeO
 			child.PlayerOID = ownerOID
 			child.ParentPIOOID = &playerItem.OID
 			playerItem.AttachedItems = append(playerItem.AttachedItems, child)
+			// On the second visit the client does not load the doors, windows and roof decorations of a house again,
+			// unless they are also sent as items of the yard. Other items load what is attached to them.
+			if c.mountedOnHouse {
+				items = append(items, child)
+			}
 		}
 		items = append(items, playerItem)
 	}
