@@ -12,9 +12,23 @@ import (
 	"github.com/dv1x3r/w2go/w2db"
 )
 
+// ErrNoAssetFile is returned for an item, an avatar or a quest without a file for the platform of the player, the lists skip it.
+var ErrNoAssetFile = errors.New("no asset file for the platform")
+
+// GetAssetContainer returns the container without the assets that have no file for the platform.
 func (s *Service) GetAssetContainer(ctx context.Context, platform gsf.Platform, containerID int) (types.AssetContainer, error) {
 	const op = "game.Service.GetAssetContainer"
-	ac, err := s.getAssetContainer(ctx, containerID, platform, map[int]struct{}{})
+	ac, _, err := s.readAssetContainer(ctx, platform, containerID, map[int]struct{}{})
+	return ac, wrap.IfErr(op, err)
+}
+
+// GetCompleteAssetContainer returns ErrNoAssetFile when an asset of the container has no file for the platform.
+func (s *Service) GetCompleteAssetContainer(ctx context.Context, platform gsf.Platform, containerID int) (types.AssetContainer, error) {
+	const op = "game.Service.GetCompleteAssetContainer"
+	ac, hasAllFiles, err := s.readAssetContainer(ctx, platform, containerID, map[int]struct{}{})
+	if err == nil && !hasAllFiles {
+		err = ErrNoAssetFile
+	}
 	return ac, wrap.IfErr(op, err)
 }
 
@@ -50,14 +64,16 @@ func (s *Service) GetAssetContainersByOIDs(ctx context.Context, platform gsf.Pla
 	return containers, nil
 }
 
-func (s *Service) getAssetContainer(ctx context.Context, containerID int, platform gsf.Platform, path map[int]struct{}) (types.AssetContainer, error) {
+// readAssetContainer reads the container with its packages, false means that an asset has no file for the platform.
+// The path has the containers above this one, against a package cycle.
+func (s *Service) readAssetContainer(ctx context.Context, platform gsf.Platform, containerID int, path map[int]struct{}) (types.AssetContainer, bool, error) {
 	ac := types.AssetContainer{
 		AssetMap:      types.AssetMap{},
 		AssetPackages: []types.AssetPackage{},
 	}
 
 	if _, ok := path[containerID]; ok {
-		return ac, fmt.Errorf("circular dependency detected for container %d", containerID)
+		return ac, false, fmt.Errorf("circular dependency detected for container %d", containerID)
 	}
 
 	path[containerID] = struct{}{}
@@ -65,26 +81,34 @@ func (s *Service) getAssetContainer(ctx context.Context, containerID int, platfo
 
 	row := s.store.DB().QueryRowContext(ctx, "select gsfoid from asset_container where id = ?;", containerID)
 	if err := row.Scan(&ac.OID); err != nil {
-		return ac, err
+		return ac, false, err
 	}
 
+	// The types are of the Windows assets. Unity 3 has only its own bundles, the other files are shared.
 	assets, err := w2db.SelectContext(ctx, s.store.DB(), w2db.SelectOptions[types.Asset]{
 		Query: `
 			select
-				a.gsfoid,
-				a.cdnid,
-				coalesce(a.res_name, '') as res_name,
+				coalesce(file.gsfoid, 0) as gsfoid,
+				coalesce(file.cdnid, '') as cdnid,
+				coalesce(ca.res_name, file.res_name, '') as res_name,
 				coalesce(at.name, '') as type_name,
 				coalesce(ag.name, '') as group_name,
-				a.size
+				coalesce(file.size, 0) as size
 			from asset_container_assetmap as ca
-			join asset as a on a.id = iif(?, coalesce(ca.osx_asset_id, ca.win_asset_id), ca.win_asset_id)
-			left join asset_type as at on at.id = a.asset_type_id
-			left join asset_group as ag on ag.id = a.asset_group_id
-			where ca.container_id = ?
+			left join asset as win on win.id = ca.win_asset_id
+			left join file_type as wft on wft.id = win.file_type_id
+			left join asset as file on file.id = case
+				when ?1 = 'osx' and ca.osx_asset_id is not null then ca.osx_asset_id
+				when ?1 = 'unity3' and ca.unity3_asset_id is not null then ca.unity3_asset_id
+				when ?1 = 'unity3' and wft.name in ('AssetBundle/UnityFS', 'AssetBundle/UnityWeb') then null
+				else ca.win_asset_id
+			end
+			left join asset_type as at on at.id = coalesce(win.asset_type_id, file.asset_type_id)
+			left join asset_group as ag on ag.id = coalesce(win.asset_group_id, file.asset_group_id)
+			where ca.container_id = ?2
 			order by ca.position;
 		`,
-		Args: []any{platform == gsf.PlatformOSX, containerID},
+		Args: []any{platform.String(), containerID},
 		Scan: func(rows *sql.Rows, asset *types.Asset) error {
 			return rows.Scan(
 				&asset.OID,
@@ -97,9 +121,14 @@ func (s *Service) getAssetContainer(ctx context.Context, containerID int, platfo
 		},
 	})
 	if err != nil {
-		return ac, err
+		return ac, false, err
 	}
+	hasAllFiles := true
 	for _, asset := range assets {
+		if asset.CDNID == "" {
+			hasAllFiles = false
+			continue
+		}
 		ac.AssetMap[asset.AssetTypeName] = append(ac.AssetMap[asset.AssetTypeName], asset)
 	}
 
@@ -124,17 +153,17 @@ func (s *Service) getAssetContainer(ctx context.Context, containerID int, platfo
 		},
 	})
 	if err != nil {
-		return ac, err
+		return ac, false, err
 	}
 	for _, r := range pkgRows {
-		pkgContainer, err := s.getAssetContainer(ctx, r.containerID, platform, path)
+		pkgContainer, _, err := s.readAssetContainer(ctx, platform, r.containerID, path)
 		if err != nil {
-			return ac, err
+			return ac, false, err
 		}
 		pkg := r.pkg
 		pkg.AssetContainer = pkgContainer
 		ac.AssetPackages = append(ac.AssetPackages, pkg)
 	}
 
-	return ac, nil
+	return ac, hasAllFiles, nil
 }

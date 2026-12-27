@@ -18,41 +18,27 @@ var ErrMazeItemNotFound = errors.New("maze item not found")
 // LoadMazeScene renames the entered interior to maze.interior.home, ZoneManager.AddMazes appends the OID.
 const houseMazeName = "maze.house"
 
-// The yard scenes, the client loads HomeLotSmall from its build instead of downloading it.
-const (
-	sceneHomeLotSmall = "OTYxMTQ4NDU5NDE5MA"
-	sceneEmpty        = "OTYwNzA1NTQwOTE2Ng"
-)
-
 func (s *Service) GetPlayerHome(ctx context.Context, platform gsf.Platform, ownerOID types.OID) (*types.PlayerHome, error) {
 	const op = "game.Service.GetPlayerHome"
 
 	var yardOID types.OID
+	var yardContainerID int
 	err := s.store.DB().QueryRowContext(ctx, `
-			select pm.gsfoid
+			select pm.gsfoid, pm.container_id
 			from player_maze as pm
 			join player as pl on pl.id = pm.player_id
 			where pl.gsfoid = ? and pm.player_item_id is null;
-		`, ownerOID).Scan(&yardOID)
+		`, ownerOID).Scan(&yardOID, &yardContainerID)
 	if err != nil {
 		return nil, wrap.IfErr(op, err)
 	}
 
-	// The Home.PlayerMaze.HomeTheme.AssetMap["Scene_Unity3D"] asset drives scene loading via
-	// LoadMazeCommand.cs -> LoadMainScene() -> AssetDownloadManager.cs -> LoadMainScene()
-	scene, err := s.GetAssetByCDNID(ctx, sceneHomeLotSmall)
+	// The Main_Scene drives the scene loading (LoadMazeCommand.LoadMainScene), HomeLotSmall is taken from the client build.
+	// EmptyScene is loaded after it, it has the shared scene objects (AngleViewCamera, RadialMenuManager, MiniMap).
+	yardTheme, err := s.GetAssetContainer(ctx, platform, yardContainerID)
 	if err != nil {
 		return nil, wrap.IfErr(op, err)
 	}
-
-	// EmptyScene has the shared scene objects (AngleViewCamera, RadialMenuManager, MiniMap),
-	// LoadMazeCommand loads it additively after the Main_Scene.
-	emptyScene, err := s.GetAssetByCDNID(ctx, sceneEmpty)
-	if err != nil {
-		return nil, wrap.IfErr(op, err)
-	}
-
-	yardTheme := types.AssetContainer{AssetMap: types.AssetMap{"Scene_Unity3D": {scene, emptyScene}}}
 
 	// ZoneManager takes the yard owner from PlayerHome.PlayerOID and LoadMazeCommand from PlayerMaze.PlayerOID,
 	// ENTER_BUILDING then sends it as the location.
@@ -172,6 +158,9 @@ func (s *Service) GetMazeItems(ctx context.Context, platform gsf.Platform, mazeO
 	items := make([]types.PlayerItem, 0, len(itemRows)+len(children))
 	for _, r := range itemRows {
 		item, err := s.GetItem(ctx, platform, r.itemID)
+		if errors.Is(err, ErrNoAssetFile) {
+			continue
+		}
 		if err != nil {
 			return nil, wrap.IfErr(op, err)
 		}
@@ -184,6 +173,9 @@ func (s *Service) GetMazeItems(ctx context.Context, platform gsf.Platform, mazeO
 				continue
 			}
 			childItem, err := s.GetItem(ctx, platform, c.itemID)
+			if errors.Is(err, ErrNoAssetFile) {
+				continue
+			}
 			if err != nil {
 				return nil, wrap.IfErr(op, err)
 			}
@@ -294,13 +286,13 @@ func (s *Service) DetachMazeItems(ctx context.Context, playerOID, parentOID type
 func (s *Service) insertPlayerYard(ctx context.Context, tx *sql.Tx, playerID int) error {
 	const op = "game.Service.insertPlayerYard"
 	_, err := tx.ExecContext(ctx, `
-			insert into player_maze (gsfoid, player_id)
+			insert into player_maze (gsfoid, player_id, container_id)
 			values ((
 				select coalesce(max(pm.gsfoid) + 1, t.min_oid)
 				from oid_type as t
 				left join player_maze as pm on pm.gsfoid between t.min_oid and t.max_oid
 				where t.id = ?
-			), ?);
+			), ?, (select id from asset_container where name = 'Home Yard'));
 		`, oidtype.PLAYER_MAZE, playerID)
 	return wrap.IfErr(op, err)
 }

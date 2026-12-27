@@ -14,7 +14,7 @@ type Deserializable interface {
 
 type ProtocolCodec interface {
 	NewReader(data []byte) ProtocolReader
-	NewWriter() ProtocolWriter
+	NewWriter(platform Platform) ProtocolWriter
 	ReadLength(stream io.ByteReader) (int, error)
 	WriteLength(stream io.ByteWriter, len int) error
 }
@@ -39,6 +39,7 @@ type ProtocolReader interface {
 }
 
 type ProtocolWriter interface {
+	Platform() Platform
 	CommitTo(stream io.Writer)
 	WriteObject(value Serializable)
 	PutByte(value byte)

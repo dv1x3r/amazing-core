@@ -153,7 +153,23 @@ export function createContainerLayout() {
         render: 'dropdown-tooltip',
         size: '50%',
         editable: helpers.remoteListOptions('/api/v1/asset/dropdown'),
-        tooltip: 'macOS asset overrides the Windows asset on macOS; otherwise, the Windows asset is used on all platforms',
+        tooltip: 'Overrides the Windows asset on macOS; empty means the Windows asset is used there too',
+      },
+      {
+        field: 'unity3_asset',
+        text: 'Unity 3 Asset',
+        render: 'dropdown-tooltip',
+        size: '50%',
+        editable: helpers.remoteListOptions('/api/v1/asset/dropdown'),
+        tooltip: 'Bundle for the old client on Unity 3; not needed for texts, images and audio',
+      },
+      {
+        field: 'res_name',
+        text: 'Res Name',
+        size: '200px',
+        render: 'hover',
+        editable: { type: 'text' },
+        tooltip: 'Overrides the name of the asset for all clients; empty means its own name',
       },
     ],
     onAdd: function(event) { openContainerAssetPopup(event) },
@@ -348,7 +364,6 @@ function openContainerAssetPopup(event) {
       {
         field: 'win_asset',
         type: 'list',
-        required: true,
         options: helpers.remoteListOptions('/api/v1/asset/dropdown'),
         html: {
           label: 'Windows Asset',
@@ -368,6 +383,27 @@ function openContainerAssetPopup(event) {
           column: 0,
         },
       },
+      {
+        field: 'unity3_asset',
+        type: 'list',
+        options: helpers.remoteListOptions('/api/v1/asset/dropdown'),
+        html: {
+          label: 'Unity 3 Asset',
+          attr: 'style="width:100%;" placeholder="Type to search..."',
+          span: 6,
+          column: 0,
+        },
+      },
+      {
+        field: 'res_name',
+        type: 'text',
+        html: {
+          label: 'Res Name',
+          attr: 'style="width:100%;" placeholder="Name of the asset"',
+          span: 6,
+          column: 0,
+        },
+      },
     ],
     actions: {
       async Save() {
@@ -383,7 +419,7 @@ function openContainerAssetPopup(event) {
   w2popup.open({
     title: 'Add Asset',
     body: '<div id="popup-form" style="width: 100%; height: 100%;"></div>',
-    width: 600, height: 220, showMax: false, resizable: false,
+    width: 600, height: 300, showMax: false, resizable: false,
   })
     .then(() => form.render('#popup-form'))
     .close(() => form.destroy())

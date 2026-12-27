@@ -35,10 +35,12 @@ type Container struct {
 }
 
 type ContainerAsset struct {
-	ID       int         `json:"id"`
-	Position int         `json:"position"`
-	WINAsset w2.Dropdown `json:"win_asset"`
-	OSXAsset w2.Dropdown `json:"osx_asset"`
+	ID          int              `json:"id"`
+	Position    int              `json:"position"`
+	WINAsset    w2.Dropdown      `json:"win_asset"`
+	OSXAsset    w2.Dropdown      `json:"osx_asset"`
+	Unity3Asset w2.Dropdown      `json:"unity3_asset"`
+	ResName     w2.Field[string] `json:"res_name"`
 }
 
 type ContainerPackage struct {
@@ -131,14 +133,19 @@ func (s *Service) GetContainerAssetGrid(ctx context.Context, req w2.GetGridReque
 			"ca.position",
 			"ca.win_asset_id",
 			"ca.osx_asset_id",
-			"concat_ws(' - ', coalesce(at.name, '[NO TYPE]'), a.gsfoid, coalesce(a.res_name, '[NULL]'), a.bundle_version) as windows",
+			"ca.unity3_asset_id",
+			"ca.res_name",
+			"iif(a.id is null, null, concat_ws(' - ', coalesce(at.name, '[NO TYPE]'), a.gsfoid, coalesce(a.res_name, '[NULL]'), a.bundle_version)) as windows",
 			"iif(ax.id is null, null, concat_ws(' - ', coalesce(axt.name, '[NO TYPE]'), ax.gsfoid, coalesce(ax.res_name, '[NULL]'), ax.bundle_version)) as osx",
+			"iif(au.id is null, null, concat_ws(' - ', coalesce(aut.name, '[NO TYPE]'), au.gsfoid, coalesce(au.res_name, '[NULL]'), au.bundle_version)) as unity3",
 		},
 		Build: func(sb *sqlbuilder.SelectBuilder, opts w2db.GetGridBuildOptions) {
-			sb.Join("asset as a", "a.id = ca.win_asset_id")
+			sb.JoinWithOption(sqlbuilder.LeftJoin, "asset as a", "a.id = ca.win_asset_id")
 			sb.JoinWithOption(sqlbuilder.LeftJoin, "asset_type as at", "at.id = a.asset_type_id")
 			sb.JoinWithOption(sqlbuilder.LeftJoin, "asset as ax", "ax.id = ca.osx_asset_id")
 			sb.JoinWithOption(sqlbuilder.LeftJoin, "asset_type as axt", "axt.id = ax.asset_type_id")
+			sb.JoinWithOption(sqlbuilder.LeftJoin, "asset as au", "au.id = ca.unity3_asset_id")
+			sb.JoinWithOption(sqlbuilder.LeftJoin, "asset_type as aut", "aut.id = au.asset_type_id")
 			sb.Where(sb.EQ("ca.container_id", containerID))
 			if !opts.Counting {
 				sb.OrderByAsc("ca.position")
@@ -150,8 +157,11 @@ func (s *Service) GetContainerAssetGrid(ctx context.Context, req w2.GetGridReque
 				&record.Position,
 				&record.WINAsset.ID,
 				&record.OSXAsset.ID,
+				&record.Unity3Asset.ID,
+				&record.ResName,
 				&record.WINAsset.Text,
 				&record.OSXAsset.Text,
+				&record.Unity3Asset.Text,
 			)
 		},
 	})
@@ -227,10 +237,12 @@ func (s *Service) AddContainerAsset(ctx context.Context, req w2.SaveFormRequest[
 	id, err := w2db.InsertContext(ctx, s.store.DB(), w2db.InsertOptions{
 		Into: "asset_container_assetmap",
 		Values: map[string]any{
-			"container_id": containerID,
-			"win_asset_id": req.Record.WINAsset.ID,
-			"osx_asset_id": req.Record.OSXAsset.ID,
-			"position":     sqlbuilder.Buildf("(select coalesce(max(position) + 1, 1) from asset_container_assetmap where container_id = %v)", containerID),
+			"container_id":    containerID,
+			"win_asset_id":    req.Record.WINAsset.ID,
+			"osx_asset_id":    req.Record.OSXAsset.ID,
+			"unity3_asset_id": req.Record.Unity3Asset.ID,
+			"res_name":        req.Record.ResName,
+			"position":        sqlbuilder.Buildf("(select coalesce(max(position) + 1, 1) from asset_container_assetmap where container_id = %v)", containerID),
 		},
 	})
 	if s.store.IsErrConstraintUnique(err) {
@@ -246,8 +258,10 @@ func (s *Service) UpdateContainerAssets(ctx context.Context, req w2.SaveGridRequ
 			return w2db.UpdateOptions{
 				Update: "asset_container_assetmap",
 				Values: map[string]any{
-					"win_asset_id": change.WINAsset.ID,
-					"osx_asset_id": change.OSXAsset.ID,
+					"win_asset_id":    change.WINAsset.ID,
+					"osx_asset_id":    change.OSXAsset.ID,
+					"unity3_asset_id": change.Unity3Asset.ID,
+					"res_name":        change.ResName,
 				},
 				Where: map[string]any{
 					"id": change.ID,

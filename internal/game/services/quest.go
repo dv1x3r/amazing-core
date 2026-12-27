@@ -23,6 +23,7 @@ var ErrQuestNotFound = errors.New("quest not found")
 // The quests with an activity name are not offered, see GetActivityQuest.
 // The quests go by ordinal, each until the player completes it. Then the repeatable ones go again,
 // the one completed longest ago first.
+// A quest without a file for the platform is skipped.
 func (s *Service) GetNPCQuest(ctx context.Context, platform gsf.Platform, playerOID, npcOID types.OID) (*types.Quest, error) {
 	const op = "game.Service.GetNPCQuest"
 
@@ -32,11 +33,14 @@ func (s *Service) GetNPCQuest(ctx context.Context, platform gsf.Platform, player
 		return nil, wrap.IfErr(op, err)
 	}
 
-	var questID int
-	var containerID int
-	var completedAt *int64
-	var quest types.Quest
-	err = s.store.DB().QueryRowContext(ctx, `
+	type row struct {
+		id              int
+		containerID     int
+		ordinal         int32
+		lastCompletedAt *int64
+	}
+	questRows, err := w2db.SelectContext(ctx, s.store.DB(), w2db.SelectOptions[row]{
+		Query: `
 			select
 				q.id,
 				q.container_id,
@@ -47,31 +51,70 @@ func (s *Service) GetNPCQuest(ctx context.Context, platform gsf.Platform, player
 			join asset_container as ac on ac.id = n.container_id
 			where ac.gsfoid = ? and q.parent_id is null and q.name not like 'Activity.%'
 				and (last_completed_at is null or q.repeatable)
-			order by last_completed_at nulls first, q.ordinal
-			limit 1;
-		`, playerID, npcOID).Scan(&questID, &containerID, &quest.Ordinal, &completedAt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	}
+			order by last_completed_at nulls first, q.ordinal;
+		`,
+		Args: []any{playerID, npcOID},
+		Scan: func(rows *sql.Rows, r *row) error {
+			return rows.Scan(&r.id, &r.containerID, &r.ordinal, &r.lastCompletedAt)
+		},
+	})
 	if err != nil {
 		return nil, wrap.IfErr(op, err)
 	}
 
-	quest.AssetContainer, err = s.GetAssetContainer(ctx, platform, containerID)
-	if err != nil {
-		return nil, wrap.IfErr(op, err)
+	for _, r := range questRows {
+		quest, err := s.getQuest(ctx, platform, r.id, r.containerID)
+		if errors.Is(err, ErrNoAssetFile) {
+			continue
+		}
+		if err != nil {
+			return nil, wrap.IfErr(op, err)
+		}
+		quest.Ordinal = r.ordinal
+		// The client takes the NPC of a quest from ParentOID.
+		quest.ParentOID = npcOID
+		return &quest, nil
 	}
+	return nil, nil
+}
 
-	// The client takes the NPC of a quest from ParentOID.
-	quest.ParentOID = npcOID
+// getQuest returns ErrNoAssetFile when the quest, a step or a thing to collect has no file for the platform.
+func (s *Service) getQuest(ctx context.Context, platform gsf.Platform, questID, containerID int) (types.Quest, error) {
+	var quest types.Quest
+	var err error
+
+	quest.AssetContainer, err = s.GetCompleteAssetContainer(ctx, platform, containerID)
+	if err != nil {
+		return quest, err
+	}
 
 	// The client plays the children of a quest as its steps.
 	quest.Children, err = s.getQuestSteps(ctx, platform, questID)
 	if err != nil {
-		return nil, wrap.IfErr(op, err)
+		return quest, err
 	}
 
-	return &quest, nil
+	itemContainerIDs, err := w2db.SelectContext(ctx, s.store.DB(), w2db.SelectOptions[int]{
+		Query: `
+			select qr.item_container_id
+			from quest_rule as qr
+			join quest as q on q.id = qr.quest_id
+			where q.id = ? or q.parent_id = ?;
+		`,
+		Args: []any{questID, questID},
+		Scan: func(rows *sql.Rows, itemContainerID *int) error {
+			return rows.Scan(itemContainerID)
+		},
+	})
+	if err != nil {
+		return quest, err
+	}
+	for _, itemContainerID := range itemContainerIDs {
+		if _, err := s.GetCompleteAssetContainer(ctx, platform, itemContainerID); err != nil {
+			return quest, err
+		}
+	}
+	return quest, nil
 }
 
 func (s *Service) getQuestSteps(ctx context.Context, platform gsf.Platform, questID int) ([]types.Quest, error) {
@@ -93,7 +136,7 @@ func (s *Service) getQuestSteps(ctx context.Context, platform gsf.Platform, ques
 	var steps []types.Quest
 	for _, r := range stepRows {
 		step := r.step
-		if step.AssetContainer, err = s.GetAssetContainer(ctx, platform, r.containerID); err != nil {
+		if step.AssetContainer, err = s.GetCompleteAssetContainer(ctx, platform, r.containerID); err != nil {
 			return nil, err
 		}
 		steps = append(steps, step)
@@ -414,6 +457,10 @@ func (s *Service) ClosePlayerQuest(ctx context.Context, platform gsf.Platform, p
 
 	if playerItem != nil {
 		playerItem.Item, err = s.GetItem(ctx, platform, *itemID)
+		if errors.Is(err, ErrNoAssetFile) {
+			// The player has the item, but only another client can show it.
+			return true, parentOID, nil, nil
+		}
 		if err != nil {
 			return false, nil, nil, wrap.IfErr(op, err)
 		}

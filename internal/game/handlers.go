@@ -51,14 +51,6 @@ func (h *Handler) session(r *gsf.Request) (*Session, error) {
 	return nil, errNoSession
 }
 
-// platform returns the platform of the session, the requests before LOGIN get the default one.
-func (h *Handler) platform(r *gsf.Request) gsf.Platform {
-	if s := h.sessions.Get(r.Conn()); s != nil {
-		return s.platform
-	}
-	return gsf.PlatformUnknown
-}
-
 // The chat channel type OIDs of GET_CHAT_CHANNEL_TYPES.
 const (
 	chatPrivateOID      = 1
@@ -75,6 +67,7 @@ var zingName = regexp.MustCompile(`^[a-zA-Z]{1,16}$`)
 // ── General ──────────────────────────────────────────────────────────────────
 
 // GetClientVersionInfo lets the game start, the client checks its version against the reply on launch.
+// The Unity 3 client wants exactly its own version, the Unity 5 one accepts any version up to its own.
 func (h *Handler) GetClientVersionInfo(w gsf.ResponseWriter, r *gsf.Request) error {
 	req := &messages.GetClientVersionInfoRequest{}
 	if err := r.Read(req); err != nil {
@@ -82,7 +75,7 @@ func (h *Handler) GetClientVersionInfo(w gsf.ResponseWriter, r *gsf.Request) err
 	}
 	res := &messages.GetClientVersionInfoResponse{}
 	if req.ClientName == "AmazingWorld" {
-		res.ClientVersionInfo = "133852.true"
+		res.ClientVersionInfo = "130074.true" // 130074 (Unity 3) || 133852 (Unity 5)
 	}
 	return w.Write(res)
 }
@@ -93,7 +86,7 @@ func (h *Handler) GetSiteFrame(w gsf.ResponseWriter, r *gsf.Request) error {
 	if err := r.Read(req); err != nil {
 		return err
 	}
-	siteFrame, err := h.svc.GetSiteFrame(r.Context(), h.platform(r), req.TypeValue)
+	siteFrame, err := h.svc.GetSiteFrame(r.Context(), r.Conn().Platform(), req.TypeValue)
 	if err != nil {
 		return err
 	}
@@ -104,7 +97,7 @@ func (h *Handler) GetSiteFrame(w gsf.ResponseWriter, r *gsf.Request) error {
 }
 
 // Login opens the player session and gives the client its player, active avatar and asset address.
-// It also stores the client platform, the asset containers are picked by it.
+// It also sets the platform of the connection, the asset containers are picked by it.
 func (h *Handler) Login(w gsf.ResponseWriter, r *gsf.Request) error {
 	req := &messages.LoginRequest{}
 	if err := r.Read(req); err != nil {
@@ -118,9 +111,9 @@ func (h *Handler) Login(w gsf.ResponseWriter, r *gsf.Request) error {
 	if err != nil {
 		return gsf.NewError(err, loginAppCode(err))
 	}
-	platform := gsf.ParsePlatformFromMachineOS(req.ClientEnvInfo.MachineOS)
+	r.Conn().SetPlatform(gsf.ParsePlatform(req.ClientEnvInfo.MachineOS, req.ClientEnvInfo.UnityVersion))
 
-	player, err := h.svc.GetPlayer(r.Context(), platform, playerOID)
+	player, err := h.svc.GetPlayer(r.Context(), r.Conn().Platform(), playerOID)
 	if err != nil {
 		return gsf.NewError(err, appcode.INTERNAL_ERROR)
 	}
@@ -136,7 +129,7 @@ func (h *Handler) Login(w gsf.ResponseWriter, r *gsf.Request) error {
 	}
 
 	// RELOGIN sends back the player name of the response as the login name.
-	session := h.sessions.Login(r.Conn(), h.world.NewPlayer(playerOID), platform, playerInfo.PlayerName)
+	session := h.sessions.Login(r.Conn(), h.world.NewPlayer(playerOID), playerInfo.PlayerName)
 
 	res := &messages.LoginResponse{}
 	res.SessionOID = session.sessionOID
@@ -353,7 +346,7 @@ func (h *Handler) GetInventoryObjects(w gsf.ResponseWriter, r *gsf.Request) erro
 	if err != nil {
 		return err
 	}
-	items, err := h.svc.GetInventoryObjects(r.Context(), session.platform, session.player.OID)
+	items, err := h.svc.GetInventoryObjects(r.Context(), r.Conn().Platform(), session.player.OID)
 	if err != nil {
 		return err
 	}
@@ -379,7 +372,7 @@ func (h *Handler) GetAvatars(w gsf.ResponseWriter, r *gsf.Request) error {
 	if err != nil {
 		return err
 	}
-	avatars, err := h.svc.GetPlayerAvatars(r.Context(), session.platform, session.player.OID)
+	avatars, err := h.svc.GetPlayerAvatars(r.Context(), r.Conn().Platform(), session.player.OID)
 	if err != nil {
 		return err
 	}
@@ -404,7 +397,7 @@ func (h *Handler) UpdatePlayerActiveAvatar(w gsf.ResponseWriter, r *gsf.Request)
 	if err != nil {
 		return err
 	}
-	avatar, err := h.svc.SetPlayerActiveAvatar(r.Context(), session.platform, session.player.OID, req.PlayerAvatarOID)
+	avatar, err := h.svc.SetPlayerActiveAvatar(r.Context(), r.Conn().Platform(), session.player.OID, req.PlayerAvatarOID)
 	if err != nil {
 		return err
 	}
@@ -503,7 +496,7 @@ func (h *Handler) GetOutfitItems(w gsf.ResponseWriter, r *gsf.Request) error {
 	if err := r.Read(req); err != nil {
 		return err
 	}
-	items, err := h.svc.GetOutfitItems(r.Context(), h.platform(r), req.PlayerAvatarOutfitOID, req.PlayerOID)
+	items, err := h.svc.GetOutfitItems(r.Context(), r.Conn().Platform(), req.PlayerAvatarOutfitOID, req.PlayerOID)
 	if err != nil {
 		return err
 	}
@@ -579,7 +572,7 @@ func (h *Handler) GetZones(w gsf.ResponseWriter, r *gsf.Request) error {
 	if err := r.Read(&messages.GetZonesRequest{}); err != nil {
 		return err
 	}
-	zones, err := h.svc.GetZones(r.Context(), h.platform(r))
+	zones, err := h.svc.GetZones(r.Context(), r.Conn().Platform())
 	if err != nil {
 		return err
 	}
@@ -606,7 +599,7 @@ func (h *Handler) InitLocation(w gsf.ResponseWriter, r *gsf.Request) error {
 
 	// The zone container has the Main_Scene asset and the spawn points of the task items,
 	// SpawnPoints.ParseZone reads them from ZoneManager.currentZone set by this response.
-	zone, err := h.svc.GetZone(r.Context(), session.platform, req.LocOID)
+	zone, err := h.svc.GetZone(r.Context(), r.Conn().Platform(), req.LocOID)
 	if err == nil {
 		// One instance per zone, its OID is the zone OID, like ZoneManager.defaultCurrentHomeZone.
 		res.ZoneInstance = &types.ZoneInstance{OID: req.LocOID, Zone: zone}
@@ -617,7 +610,7 @@ func (h *Handler) InitLocation(w gsf.ResponseWriter, r *gsf.Request) error {
 	}
 
 	// Not a zone: the location of a home is the OID of its owner, the visitors send it too.
-	res.Home, err = h.svc.GetPlayerHome(r.Context(), session.platform, req.LocOID)
+	res.Home, err = h.svc.GetPlayerHome(r.Context(), r.Conn().Platform(), req.LocOID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return gsf.NewError(err, appcode.NOT_FOUND)
 	}
@@ -633,7 +626,7 @@ func (h *Handler) GetMazeItems(w gsf.ResponseWriter, r *gsf.Request) error {
 	if err := r.Read(req); err != nil {
 		return err
 	}
-	items, err := h.svc.GetMazeItems(r.Context(), h.platform(r), req.PlayerMazeOID, req.PlayerOID)
+	items, err := h.svc.GetMazeItems(r.Context(), r.Conn().Platform(), req.PlayerMazeOID, req.PlayerOID)
 	if err != nil {
 		return err
 	}
@@ -755,7 +748,7 @@ func (h *Handler) GetAllBuildings(w gsf.ResponseWriter, r *gsf.Request) error {
 	if err := r.Read(req); err != nil {
 		return err
 	}
-	buildings, err := h.svc.GetZoneBuildings(r.Context(), h.platform(r), req.ZoneOID)
+	buildings, err := h.svc.GetZoneBuildings(r.Context(), r.Conn().Platform(), req.ZoneOID)
 	if err != nil {
 		return err
 	}
@@ -770,7 +763,7 @@ func (h *Handler) GetOtherPlayerDetails(w gsf.ResponseWriter, r *gsf.Request) er
 	if err := r.Read(req); err != nil {
 		return err
 	}
-	details, err := h.svc.GetOtherPlayerDetails(r.Context(), h.platform(r), req.PlayerOID)
+	details, err := h.svc.GetOtherPlayerDetails(r.Context(), r.Conn().Platform(), req.PlayerOID)
 	if errors.Is(err, sql.ErrNoRows) {
 		// PlayerInfoCache handles the error response (OtherPlayerDetailErrorHandler).
 		return gsf.NewError(err, appcode.NOT_FOUND)
@@ -932,7 +925,7 @@ func (h *Handler) GetPlayerNPCs(w gsf.ResponseWriter, r *gsf.Request) error {
 	if err != nil {
 		return err
 	}
-	npcs, err := h.svc.GetZoneNPCs(r.Context(), session.platform, session.player.OID, req.ZoneOID)
+	npcs, err := h.svc.GetZoneNPCs(r.Context(), r.Conn().Platform(), session.player.OID, req.ZoneOID)
 	if err != nil {
 		return err
 	}
@@ -1141,7 +1134,7 @@ func (h *Handler) GetNPCs(w gsf.ResponseWriter, r *gsf.Request) error {
 	if err != nil {
 		return err
 	}
-	npcs, err := h.svc.GetZoneNPCs(r.Context(), session.platform, session.player.OID, nil)
+	npcs, err := h.svc.GetZoneNPCs(r.Context(), r.Conn().Platform(), session.player.OID, nil)
 	if err != nil {
 		return err
 	}
@@ -1162,7 +1155,7 @@ func (h *Handler) GetNPCsByChildHierarchies(w gsf.ResponseWriter, r *gsf.Request
 	if err != nil {
 		return err
 	}
-	npcs, err := h.svc.GetZoneNPCs(r.Context(), session.platform, session.player.OID, nil)
+	npcs, err := h.svc.GetZoneNPCs(r.Context(), r.Conn().Platform(), session.player.OID, nil)
 	if err != nil {
 		return err
 	}
@@ -1184,7 +1177,7 @@ func (h *Handler) GetNPCsWithQuestOffer(w gsf.ResponseWriter, r *gsf.Request) er
 	if err != nil {
 		return err
 	}
-	npcs, err := h.svc.GetNPCsWithQuestOffer(r.Context(), session.platform, session.player.OID)
+	npcs, err := h.svc.GetNPCsWithQuestOffer(r.Context(), r.Conn().Platform(), session.player.OID)
 	if err != nil {
 		return err
 	}
@@ -1237,7 +1230,7 @@ func (h *Handler) GetQuestFromParent(w gsf.ResponseWriter, r *gsf.Request) error
 		return err
 	}
 	// NPCController expects a null quest when the NPC offers nothing.
-	res.Quest, err = h.svc.GetNPCQuest(r.Context(), session.platform, session.player.OID, req.ParentOID)
+	res.Quest, err = h.svc.GetNPCQuest(r.Context(), r.Conn().Platform(), session.player.OID, req.ParentOID)
 	if err != nil {
 		return err
 	}
@@ -1400,7 +1393,7 @@ func (h *Handler) CompleteQuest(w gsf.ResponseWriter, r *gsf.Request) error {
 	if err != nil {
 		return err
 	}
-	closed, parentOID, playerItem, err := h.svc.ClosePlayerQuest(r.Context(), session.platform, session.player.OID, req.PlayerQuestOID)
+	closed, parentOID, playerItem, err := h.svc.ClosePlayerQuest(r.Context(), r.Conn().Platform(), session.player.OID, req.PlayerQuestOID)
 	if err != nil {
 		return err
 	}
@@ -1465,13 +1458,9 @@ func (h *Handler) GetCMSMissions(w gsf.ResponseWriter, r *gsf.Request) error {
 	if err := r.Read(req); err != nil {
 		return err
 	}
-	session, err := h.session(r)
-	if err != nil {
-		return err
-	}
 	res := &messages.GetCMSMissionsResponse{Missions: []types.Quest{}}
 	for _, hierarchy := range req.Hierarchies {
-		quest, err := h.svc.GetActivityQuest(r.Context(), session.platform, hierarchy)
+		quest, err := h.svc.GetActivityQuest(r.Context(), r.Conn().Platform(), hierarchy)
 		if err != nil {
 			return err
 		}
@@ -1523,7 +1512,7 @@ func (h *Handler) GetAssetsByOIDs(w gsf.ResponseWriter, r *gsf.Request) error {
 	if err := r.Read(req); err != nil {
 		return err
 	}
-	assets, err := h.svc.GetAssetContainersByOIDs(r.Context(), h.platform(r), req.OIDs)
+	assets, err := h.svc.GetAssetContainersByOIDs(r.Context(), r.Conn().Platform(), req.OIDs)
 	if err != nil {
 		return err
 	}
@@ -1545,7 +1534,7 @@ func (h *Handler) GetStoreItems(w gsf.ResponseWriter, r *gsf.Request) error {
 		return err
 	}
 	// The only store of this message is a house of the player selling its upgrades, other stores get none.
-	items, err := h.svc.GetHouseUpgrades(r.Context(), session.platform, session.player.OID, req.StoreOID)
+	items, err := h.svc.GetHouseUpgrades(r.Context(), r.Conn().Platform(), session.player.OID, req.StoreOID)
 	if err != nil {
 		return err
 	}
@@ -1584,7 +1573,7 @@ func (h *Handler) GetAllStoreItems(w gsf.ResponseWriter, r *gsf.Request) error {
 	if err := r.Read(req); err != nil {
 		return err
 	}
-	items, err := h.svc.GetStoreItems(r.Context(), h.platform(r), req.StoreOID, req.CategoryOID)
+	items, err := h.svc.GetStoreItems(r.Context(), r.Conn().Platform(), req.StoreOID, req.CategoryOID)
 	if err != nil {
 		return err
 	}
@@ -1602,7 +1591,7 @@ func (h *Handler) GetStoreThemes(w gsf.ResponseWriter, r *gsf.Request) error {
 	res := &messages.GetStoreThemesResponse{}
 	res.StoreThemes = []types.StoreTheme{}
 	if req.StoreOID == services.WorldShopOID {
-		themes, err := h.svc.GetStoreThemes(r.Context(), h.platform(r))
+		themes, err := h.svc.GetStoreThemes(r.Context(), r.Conn().Platform())
 		if err != nil {
 			return err
 		}
@@ -1652,7 +1641,7 @@ func (h *Handler) PurchaseItems(w gsf.ResponseWriter, r *gsf.Request) error {
 	// A sale is a purchase of the buyback products with RequestedQuantity -1, the client never mixes it with a purchase
 	// (WorldShopSVCS.SellProductItem, House.DoSellUpgrades).
 	if len(req.Items) > 0 && req.Items[0].RequestedQuantity < 0 {
-		items, err := h.svc.SellStoreItems(r.Context(), session.platform, session.player.OID, req.Items)
+		items, err := h.svc.SellStoreItems(r.Context(), r.Conn().Platform(), session.player.OID, req.Items)
 		if errors.Is(err, services.ErrStoreItemNotFound) {
 			res.PurchaseResponse = purchaseInvalid
 			return w.Write(res)
@@ -1663,7 +1652,7 @@ func (h *Handler) PurchaseItems(w gsf.ResponseWriter, r *gsf.Request) error {
 		res.ReturnedPlayerItems = items
 		return w.Write(res)
 	}
-	items, mazes, err := h.svc.BuyStoreItems(r.Context(), session.platform, session.player.OID, req.Items)
+	items, mazes, err := h.svc.BuyStoreItems(r.Context(), r.Conn().Platform(), session.player.OID, req.Items)
 	if errors.Is(err, services.ErrStoreItemNotFound) {
 		res.PurchaseResponse = purchaseInvalid
 		return w.Write(res)
@@ -1682,7 +1671,7 @@ func (h *Handler) GetStoreItemsForItems(w gsf.ResponseWriter, r *gsf.Request) er
 	if err := r.Read(req); err != nil {
 		return err
 	}
-	storeItem, err := h.svc.GetBuybackItem(r.Context(), h.platform(r), req.ItemOID)
+	storeItem, err := h.svc.GetBuybackItem(r.Context(), r.Conn().Platform(), req.ItemOID)
 	if err != nil {
 		return err
 	}
@@ -1697,7 +1686,7 @@ func (h *Handler) GetCurrencies(w gsf.ResponseWriter, r *gsf.Request) error {
 	if err := r.Read(&messages.GetCurrenciesRequest{}); err != nil {
 		return err
 	}
-	currencies, err := h.svc.GetCurrencies(r.Context(), h.platform(r))
+	currencies, err := h.svc.GetCurrencies(r.Context(), r.Conn().Platform())
 	if err != nil {
 		return err
 	}

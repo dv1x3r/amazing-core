@@ -19,6 +19,7 @@
 # Guides
 
 - [QA Tools Menu](./guides/qa-tools-menu/README.md)
+- [Unity 3 client](./guides/unity-3-client/README.md)
 
 ---
 

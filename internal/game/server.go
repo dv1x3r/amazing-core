@@ -213,9 +213,7 @@ func (s *Server) ListenAndServe(address string) error {
 func (s *Server) Shutdown(ctx context.Context) {
 	s.logger.Info("shutting down the game server")
 	close(s.stop)
-	if err := s.server.Shutdown(ctx); err != nil {
-		s.logger.Error(err.Error())
-	}
+	s.server.Shutdown(ctx)
 }
 
 func (s *Server) keepAlive() {

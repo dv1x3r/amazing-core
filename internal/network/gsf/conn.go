@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"errors"
 	"net"
+	"sync/atomic"
 	"time"
 
 	"github.com/dv1x3r/amazing-core/internal/lib/wrap"
@@ -32,6 +33,7 @@ type Conn struct {
 	onNotify func(NotifyEvent)
 	queue    chan func()
 	closed   chan struct{}
+	platform atomic.Uint32
 }
 
 func NewConn(netConn net.Conn, codec ProtocolCodec, onNotify func(NotifyEvent)) *Conn {
@@ -49,6 +51,15 @@ func NewConn(netConn net.Conn, codec ProtocolCodec, onNotify func(NotifyEvent)) 
 
 func (c *Conn) RemoteIP() string {
 	return c.remoteIP
+}
+
+// Platform returns PlatformUnknown until the connection gets its session.
+func (c *Conn) Platform() Platform {
+	return Platform(c.platform.Load())
+}
+
+func (c *Conn) SetPlatform(platform Platform) {
+	c.platform.Store(uint32(platform))
 }
 
 // Send waits until the message is written and returns the error.
@@ -107,7 +118,7 @@ func (c *Conn) writeQueue() {
 }
 
 func (c *Conn) write(header *Header, body Serializable) error {
-	writer := c.codec.NewWriter()
+	writer := c.codec.NewWriter(c.Platform())
 	if err := wrap.Panic(func() error {
 		writer.WriteBool(false)
 		writer.WriteObject(header)

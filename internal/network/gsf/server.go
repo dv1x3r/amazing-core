@@ -97,14 +97,14 @@ func (s *Server) ListenAndServe() error {
 	}
 }
 
-func (s *Server) Shutdown(ctx context.Context) error {
+func (s *Server) Shutdown(ctx context.Context) {
 	s.mu.Lock()
 	s.shutdown = true
 	listener, cancel := s.listener, s.cancel
 	s.mu.Unlock()
 
 	if listener == nil {
-		return nil
+		return
 	}
 
 	listener.Close()
@@ -134,8 +134,6 @@ func (s *Server) Shutdown(ctx context.Context) error {
 			return true
 		})
 	}
-
-	return nil
 }
 
 func (s *Server) handleConn(ctx context.Context, netConn net.Conn) {

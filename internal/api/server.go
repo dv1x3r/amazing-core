@@ -39,7 +39,10 @@ func NewServer(logger *slog.Logger, handler *routes.Handler, store db.Store) *Se
 	router.HandleFunc("GET /{$}", errorHandler(handler.GetDashboard))
 	router.Handle("POST /login", loginLimiter(errorHandler(handler.PostLogin)))
 	router.HandleFunc("POST /logout", errorHandler(handler.PostLogout))
-	router.HandleFunc("GET /cdn/{cdnid}", errorHandler(handler.GetBlob))
+
+	// The Unity 3 client names a cached file by the address after "get/"
+	// without it the name is broken (StandaloneCache).
+	router.HandleFunc("GET /cdn/get/{cdnid}", errorHandler(handler.GetBlob))
 
 	router.Handle("GET /lib/", http.StripPrefix("/lib/", w2lib.FileServerFS()))
 	router.Handle("GET /admin/", http.FileServerFS(web.FS))

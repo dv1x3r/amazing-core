@@ -21,11 +21,12 @@ func newGSFLogger(logger *slog.Logger, sessions *SessionManager) *gsfLogger {
 }
 
 func (l *gsfLogger) OnRequest(event gsf.RequestEvent) {
-	if event.Dropped && event.Err == nil {
+	debug := l.debugEnabled()
+
+	// Every step of a player is a notify, only debug logs them.
+	if event.Err == nil && (event.Dropped || event.RequestHeader.IsNotify() && !debug) {
 		return
 	}
-
-	debug := l.debugEnabled()
 
 	logFn := l.logFunc(event.Err, debug)
 	logMessage := "gsf service"
@@ -71,6 +72,10 @@ func (l *gsfLogger) OnRequest(event gsf.RequestEvent) {
 
 func (l *gsfLogger) OnNotify(event gsf.NotifyEvent) {
 	debug := l.debugEnabled()
+
+	if event.Err == nil && !debug {
+		return
+	}
 
 	logFn := l.logFunc(event.Err, debug)
 
@@ -134,16 +139,13 @@ func (l *gsfLogger) logFunc(err error, debug bool) func(string, ...any) {
 	return l.logger.Info
 }
 
-// appendSession adds the platform and the player of the connection session, one lookup for both.
+// appendSession adds the platform of the connection and the player of its session.
 func (l *gsfLogger) appendSession(attrs []any, conn *gsf.Conn) []any {
-	s := l.sessions.Get(conn)
-	if s == nil {
-		return append(attrs, slog.String("platform", gsf.PlatformUnknown.String()))
+	attrs = append(attrs, slog.String("platform", conn.Platform().String()))
+	if s := l.sessions.Get(conn); s != nil {
+		attrs = append(attrs, slog.Int64("player_oid", s.player.OID.Int64()))
 	}
-	return append(attrs,
-		slog.String("platform", s.platform.String()),
-		slog.Int64("player_oid", s.player.OID.Int64()),
-	)
+	return attrs
 }
 
 func formatLatency(latency time.Duration) string {

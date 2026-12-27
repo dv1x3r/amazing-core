@@ -8,6 +8,7 @@ import (
 	"github.com/dv1x3r/amazing-core/internal/network/gsf/types"
 )
 
+// GetItem returns ErrNoAssetFile when the player can not load the item, the lists skip it.
 func (s *Service) GetItem(ctx context.Context, platform gsf.Platform, itemID int) (types.Item, error) {
 	const op = "game.Service.GetItem"
 
@@ -29,7 +30,7 @@ func (s *Service) GetItem(ctx context.Context, platform gsf.Platform, itemID int
 		return item, wrap.IfErr(op, err)
 	}
 
-	container, err := s.GetAssetContainer(ctx, platform, containerID)
+	container, err := s.GetCompleteAssetContainer(ctx, platform, containerID)
 	if err != nil {
 		return item, wrap.IfErr(op, err)
 	}

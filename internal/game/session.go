@@ -22,10 +22,12 @@ const detachedSessionTTL = 5 * time.Minute
 
 // Session is a logged in player.
 type Session struct {
-	platform       gsf.Platform
 	loginName      string
 	sessionOID     types.OID
 	conversationID int64
+
+	// platform is for the next connections of the session, only LOGIN has the client version.
+	platform gsf.Platform
 
 	// syncToken goes to the client in INIT_LOCATION, it sends it back in SYNC_LOGIN.
 	syncToken string
@@ -56,12 +58,12 @@ func NewSessionManager() *SessionManager {
 }
 
 // Login starts a new session of the player on the USER connection, an older session of the player is closed.
-func (m *SessionManager) Login(conn *gsf.Conn, player *worldsync.Player, platform gsf.Platform, loginName string) *Session {
+func (m *SessionManager) Login(conn *gsf.Conn, player *worldsync.Player, loginName string) *Session {
 	s := &Session{
-		platform:       platform,
 		loginName:      loginName,
 		sessionOID:     types.OID{Number: randomInt31()},
 		conversationID: randomInt31(),
+		platform:       conn.Platform(),
 		syncToken:      rand.Text(),
 		player:         player,
 	}
@@ -153,6 +155,7 @@ func (m *SessionManager) bindLocked(conn *gsf.Conn, s *Session, isSync bool) {
 	*old = conn
 	s.detachedAt = time.Time{}
 	m.byConn[conn] = s
+	conn.SetPlatform(s.platform)
 }
 
 func (m *SessionManager) unbindLocked(conn *gsf.Conn) {

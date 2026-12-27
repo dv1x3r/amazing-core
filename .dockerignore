@@ -1,0 +1,5 @@
+.git
+**/.venv
+Assembly-CSharp
+build
+data_db

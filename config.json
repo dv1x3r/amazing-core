@@ -1,6 +1,6 @@
 {
   "logger": {
-    "level": "debug",
+    "level": "info",
     "handler": "pretty"
   },
   "servers": {
@@ -8,7 +8,7 @@
     "game": "localhost:8182"
   },
   "settings": {
-    "assetDeliveryURL": "http://localhost:3000/cdn/",
+    "assetDeliveryURL": "http://localhost:3000/cdn/get/",
     "syncServerIP": "localhost",
     "syncServerPort": 8182,
     "brochat": false

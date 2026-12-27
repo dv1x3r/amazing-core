@@ -30,11 +30,12 @@ A separate SQLite database storing the **raw binary content** of game asset file
 
 Downloaded on startup if `storage.blob.download` is `true` and the database is missing.
 
-When a client requests `/cdn/{cdnid}`, the server fetches the `blob` column for that `cdnid`.
+When a client requests `/cdn/get/{cdnid}`, the server fetches the `blob` column for that `cdnid`.
 It loads the whole file (up to 116 MB) into memory for every request.
 
 For a public server, serve the files with a static web server such as nginx instead:
 use **Extract files** on the **Asset Files** page, publish the folder,
-and set its URL as `settings.assetDeliveryURL` in `config.json` (with a trailing slash).
+and set its URL as `settings.assetDeliveryURL` in `config.json`.
+The URL must end with `get/`, the Unity 3 client can not read its cached files without it.
 
 The database can be populated on the **Asset Files** page of the admin dashboard.

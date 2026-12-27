@@ -8,6 +8,7 @@ import (
 	"github.com/dv1x3r/amazing-core/internal/network/gsf/types"
 )
 
+// GetAvatar returns ErrNoAssetFile when the player can not load the avatar, the lists skip it.
 func (s *Service) GetAvatar(ctx context.Context, platform gsf.Platform, avatarID int) (types.Avatar, error) {
 	const op = "game.Service.GetAvatar"
 
@@ -27,7 +28,7 @@ func (s *Service) GetAvatar(ctx context.Context, platform gsf.Platform, avatarID
 		return avatar, wrap.IfErr(op, err)
 	}
 
-	container, err := s.GetAssetContainer(ctx, platform, containerID)
+	container, err := s.GetCompleteAssetContainer(ctx, platform, containerID)
 	if err != nil {
 		return avatar, wrap.IfErr(op, err)
 	}

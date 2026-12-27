@@ -623,7 +623,7 @@ Check out our [Google Sheets](https://docs.google.com/spreadsheets/d/1LVDjtQbFJo
     </template>
     <!-- Detail View -->
     <template x-if="view === 'detail' && current">
-      <div x-data="fileLoader({url: base + '/cache/' + assetFileName(current) + '.meta.json', type: 'json'})">
+      <div x-data="fileLoader({url: base + '/get/' + assetFileName(current) + '.meta.json', type: 'json'})">
         <!-- Tabs -->
         <div style="font-size:1.25rem; margin-bottom:10px;">
           <button @click="goBack()"
@@ -727,7 +727,7 @@ Check out our [Google Sheets](https://docs.google.com/spreadsheets/d/1LVDjtQbFJo
           <h2>Preview</h2>
           <!-- Preview images -->
           <template x-if="current.file_type.startsWith('image/')">
-            <div x-data="imageCanvas({url: base + '/cache/' + assetFileName(current)})">
+            <div x-data="imageCanvas({url: base + '/get/' + assetFileName(current)})">
               <p x-show="loading">Loading image...</p>
               <p x-show="error" x-text="error" style="color:red"></p>
               <canvas x-show="!loading && !error" x-init="draw($el)"></canvas>
@@ -735,7 +735,7 @@ Check out our [Google Sheets](https://docs.google.com/spreadsheets/d/1LVDjtQbFJo
           </template>
           <!-- Preview audio -->
           <template x-if="current.file_type.startsWith('audio/')">
-            <div x-data="audioPlayer({url: base + '/cache/' + assetFileName(current)})">
+            <div x-data="audioPlayer({url: base + '/get/' + assetFileName(current)})">
               <p x-show="loading">Loading audio...</p>
               <p x-show="error" x-text="error" style="color:red"></p>
               <div x-show="!loading && !error">
@@ -764,7 +764,7 @@ Check out our [Google Sheets](https://docs.google.com/spreadsheets/d/1LVDjtQbFJo
           </template>
           <!-- Preview text -->
           <template x-if="current.file_type.startsWith('TreeNode/') || current.file_type === 'json'">
-            <div x-data="fileLoader({url: base + '/cache/' + assetFileName(current)})">
+            <div x-data="fileLoader({url: base + '/get/' + assetFileName(current)})">
               <p x-show="loading">Loading file...</p>
               <p x-show="error" x-text="error" style="color:red"></p>
               <div x-show="content && !loading">
@@ -774,7 +774,7 @@ Check out our [Google Sheets](https://docs.google.com/spreadsheets/d/1LVDjtQbFJo
           </template>
           <!-- Preview asset bundle -->
           <template x-if="current.file_type.startsWith('AssetBundle/') || current.file_type.startsWith('Unity/')">
-            <div x-data="zipLoader({url: base + '/cache/' + assetFileName(current) + '.zip'})">
+            <div x-data="zipLoader({url: base + '/get/' + assetFileName(current) + '.zip'})">
               <p x-show="loading">Loading archive...</p>
               <p x-show="error" x-text="error" style="color:red"></p>
               <div x-show="!loading && !error">

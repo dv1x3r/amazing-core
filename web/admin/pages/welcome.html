@@ -16,12 +16,17 @@
       <b>Site Frame</b>: the container with the files the client needs in every zone.
     </p>
     <p>
-      A container row has a Windows asset and an optional OSX one.
-      Without it the OSX client gets the Windows one.
+      A container row has a Windows asset and optional OSX and Unity 3 ones.
+      Without the OSX one the OSX client gets the Windows one.
+      <br>
+      The old client on Unity 3 gets only the Unity 3 bundles, the other files are the same.
+      Items and avatars without a file for the client are hidden from the player, quests are skipped.
+      <br>
+      The texts refer to files by the Windows <b>Res Name</b>. Set it in the row when the OSX or Unity 3 file has another name.
       <br>
       The Windows client (Unity 5.3.6p8) loads the <code>StandaloneWindows</code>,
       <code>StandaloneWindows64</code> and <code>WebPlayerStreamed</code> 5.3 builds.
-      The <code>StandaloneOSX</code> builds are magenta on Windows, the 3.x builds do not load and need a conversion.
+      The <code>StandaloneOSX</code> builds are magenta on Windows, the 3.x builds load only in the Unity 3 client.
     </p>
   </section>
 

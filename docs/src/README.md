@@ -149,6 +149,9 @@ When the download is finished, you can start the game.
 > For now, since the project is not in a stable release yet, we might skip creating proper migrations.
 > When updating to the new version, delete `core.db` in the `data_db` folder first, the server will recreate it.
 > Local changes such as players and dashboard edits are lost.
+>
+> If you keep your `config.json` from v0.3.1 or older, change the end of `settings.assetDeliveryURL` from `/cdn/` to `/cdn/get/`.
+> With the old address the game can not download its files.
 
 - The API server will be available at [http://localhost:3000](http://localhost:3000)
 - Use `admin / admin` to log in to the dashboard
@@ -164,7 +167,7 @@ You can customize server settings using the `config.json` file.
 | `logger.handler`            | Log format: `pretty` (colored, formatted), `text`, `json`    |
 | `servers.api`               | HTTP API bind address (e.g. `localhost:3000`)                |
 | `servers.game`              | TCP game server bind address (e.g. `localhost:8182`)         |
-| `settings.assetDeliveryURL` | Base CDN URL sent to game clients                            |
+| `settings.assetDeliveryURL` | Base CDN URL sent to game clients, must end with `get/`      |
 | `settings.syncServerIP`     | Sync server IP sent in `InitLocation` responses              |
 | `settings.syncServerPort`   | Sync server port sent in `InitLocation` responses            |
 | `settings.brochat`          | Replace all outgoing chat messages with `bro`                |

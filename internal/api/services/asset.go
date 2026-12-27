@@ -88,9 +88,11 @@ func (s *Service) GetAssetGrid(ctx context.Context, req w2.GetGridRequest) (w2.G
 							order by c.name
 						) as containers
 					from (
-						select container_id, win_asset_id as asset_id from asset_container_assetmap
+						select container_id, win_asset_id as asset_id from asset_container_assetmap where win_asset_id is not null
 						union
 						select container_id, osx_asset_id as asset_id from asset_container_assetmap where osx_asset_id is not null
+						union
+						select container_id, unity3_asset_id as asset_id from asset_container_assetmap where unity3_asset_id is not null
 					) as am
 					join asset_container as c on c.id = am.container_id
 					group by am.asset_id

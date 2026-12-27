@@ -56,6 +56,9 @@ func (s *Service) GetPlayerAvatars(ctx context.Context, platform gsf.Platform, p
 	playerAvatars := make([]types.PlayerAvatar, 0, len(avatarRows))
 	for _, r := range avatarRows {
 		avatar, err := s.GetAvatar(ctx, platform, r.avatarID)
+		if errors.Is(err, ErrNoAssetFile) {
+			continue
+		}
 		if err != nil {
 			return playerAvatars, wrap.IfErr(op, err)
 		}
@@ -68,11 +71,17 @@ func (s *Service) GetPlayerAvatars(ctx context.Context, platform gsf.Platform, p
 	return playerAvatars, nil
 }
 
-// GetActivePlayerAvatar returns the first avatar when none is active, e.g. the active one was deleted in the dashboard.
+// GetActivePlayerAvatar returns the first avatar when none is active, e.g. the active one was deleted in the dashboard,
+// or when the active one has no file for the platform.
 func (s *Service) GetActivePlayerAvatar(ctx context.Context, platform gsf.Platform, playerOID types.OID) (types.PlayerAvatar, error) {
 	const op = "game.Service.GetActivePlayerAvatar"
 
-	row := s.store.DB().QueryRowContext(ctx, `
+	type row struct {
+		playerAvatar types.PlayerAvatar
+		avatarID     int
+	}
+	avatarRows, err := w2db.SelectContext(ctx, s.store.DB(), w2db.SelectOptions[row]{
+		Query: `
 			select
 				pa.gsfoid,
 				pl.gsfoid as player_gsfoid,
@@ -84,31 +93,36 @@ func (s *Service) GetActivePlayerAvatar(ctx context.Context, platform gsf.Platfo
 			join player as pl on pl.id = pa.player_id
 			left join player_avatar_outfit as pao on pao.player_avatar_id = pa.id and pao.outfit_no = pa.outfit_no
 			where pl.gsfoid = ?
-			order by pa.is_active desc, pa.id
-			limit 1;
-		`, playerOID)
-
-	var playerAvatar types.PlayerAvatar
-	var avatarID int
-
-	if err := row.Scan(
-		&playerAvatar.OID,
-		&playerAvatar.PlayerOID,
-		&playerAvatar.Name,
-		&playerAvatar.OutfitNo,
-		&playerAvatar.PlayerAvatarOutfitOID,
-		&avatarID,
-	); err != nil {
-		return playerAvatar, wrap.IfErr(op, err)
-	}
-
-	avatar, err := s.GetAvatar(ctx, platform, avatarID)
+			order by pa.is_active desc, pa.id;
+		`,
+		Args: []any{playerOID},
+		Scan: func(rows *sql.Rows, r *row) error {
+			return rows.Scan(
+				&r.playerAvatar.OID,
+				&r.playerAvatar.PlayerOID,
+				&r.playerAvatar.Name,
+				&r.playerAvatar.OutfitNo,
+				&r.playerAvatar.PlayerAvatarOutfitOID,
+				&r.avatarID,
+			)
+		},
+	})
 	if err != nil {
-		return playerAvatar, wrap.IfErr(op, err)
+		return types.PlayerAvatar{}, wrap.IfErr(op, err)
 	}
-	playerAvatar.Avatar = avatar
 
-	return playerAvatar, nil
+	for _, r := range avatarRows {
+		avatar, err := s.GetAvatar(ctx, platform, r.avatarID)
+		if errors.Is(err, ErrNoAssetFile) {
+			continue
+		}
+		if err != nil {
+			return types.PlayerAvatar{}, wrap.IfErr(op, err)
+		}
+		r.playerAvatar.Avatar = avatar
+		return r.playerAvatar, nil
+	}
+	return types.PlayerAvatar{}, wrap.IfErr(op, ErrNoAssetFile)
 }
 
 func (s *Service) SetPlayerActiveAvatar(ctx context.Context, platform gsf.Platform, playerOID, playerAvatarOID types.OID) (types.PlayerAvatar, error) {

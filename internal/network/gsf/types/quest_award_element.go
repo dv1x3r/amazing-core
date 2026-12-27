@@ -25,7 +25,9 @@ func (qae *QuestAwardElement) Serialize(writer gsf.ProtocolWriter) {
 	writer.WriteString(qae.Source)
 	writer.WriteObject(qae.PlayerAvatar)
 	writer.WriteObject(qae.PlayerItem)
-	writer.WriteObject(qae.PlayerMaze)
+	if writer.Platform() != gsf.PlatformUnity3 {
+		writer.WriteObject(qae.PlayerMaze)
+	}
 	gsf.WriteSlice(writer, qae.RuleAttributes, writer.WriteString)
 }
 

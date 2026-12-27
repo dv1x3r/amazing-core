@@ -203,7 +203,7 @@ async function expandAsset(event) {
   if (fileType.startsWith('image/')) {
     box.html(`
       <div style="padding: 5px; height: 150px;">
-        <img style="height: 100%;" src="/cdn/${cdnid}"/>
+        <img style="height: 100%;" src="/cdn/get/${cdnid}"/>
       </div>
     `)
     return
@@ -212,7 +212,7 @@ async function expandAsset(event) {
   if (fileType.startsWith('audio/')) {
     box.html(`
       <div style="padding: 5px;">
-        <audio controls src="/cdn/${cdnid}"></audio>
+        <audio controls src="/cdn/get/${cdnid}"></audio>
       </div>
     `)
     return
@@ -225,7 +225,7 @@ async function expandAsset(event) {
   `)
 
   const isText = fileType.startsWith('TreeNode/') || fileType == 'json'
-  const res = await fetch(isText ? `/cdn/${cdnid}` : `/api/v1/blob/${cdnid}/metadata`)
+  const res = await fetch(isText ? `/cdn/get/${cdnid}` : `/api/v1/blob/${cdnid}/metadata`)
   const text = res.ok ? await res.text() : ''
   if (!text) {
     box.html('<div style="padding: 5px;">preview not available</div>')

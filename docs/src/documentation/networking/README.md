@@ -214,7 +214,7 @@ func (h *Handler) GetClientVersionInfo(w gsf.ResponseWriter, r *gsf.Request) err
 
     // Write the response, the server sends it after the handler returns
     res := &messages.GetClientVersionInfoResponse{
-        ClientVersionInfo: "133852.true",
+        ClientVersionInfo: "130074.true", // 130074 (Unity 3) || 133852 (Unity 5)
     }
     return w.Write(res)
 }

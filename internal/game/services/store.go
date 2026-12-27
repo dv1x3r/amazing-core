@@ -146,6 +146,9 @@ func (s *Service) GetStoreItems(ctx context.Context, platform gsf.Platform, stor
 	storeItems := make([]types.StoreItem, 0, len(itemRows))
 	for _, r := range itemRows {
 		item, err := s.GetItem(ctx, platform, r.itemID)
+		if errors.Is(err, ErrNoAssetFile) {
+			continue
+		}
 		if err != nil {
 			return nil, wrap.IfErr(op, err)
 		}
@@ -427,6 +430,9 @@ func (s *Service) GetHouseUpgrades(ctx context.Context, platform gsf.Platform, p
 	storeItems := make([]types.StoreItem, 0, len(itemIDs))
 	for _, itemID := range itemIDs {
 		item, err := s.GetItem(ctx, platform, itemID)
+		if errors.Is(err, ErrNoAssetFile) {
+			continue
+		}
 		if err != nil {
 			return nil, wrap.IfErr(op, err)
 		}

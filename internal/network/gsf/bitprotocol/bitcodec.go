@@ -27,8 +27,8 @@ func (BitCodec) NewReader(data []byte) gsf.ProtocolReader {
 	return NewBitReader(data)
 }
 
-func (BitCodec) NewWriter() gsf.ProtocolWriter {
-	return NewBitWriter()
+func (BitCodec) NewWriter(platform gsf.Platform) gsf.ProtocolWriter {
+	return &BitWriter{stream: NewBitStream(), platform: platform}
 }
 
 /*
@@ -172,11 +172,16 @@ func (br *BitReader) ReadUtcDate() gsf.UnixTime {
 }
 
 type BitWriter struct {
-	stream *BitStream
+	stream   *BitStream
+	platform gsf.Platform
 }
 
 func NewBitWriter() *BitWriter {
 	return &BitWriter{stream: NewBitStream()}
+}
+
+func (bw *BitWriter) Platform() gsf.Platform {
+	return bw.platform
 }
 
 func (bw *BitWriter) CommitTo(writer io.Writer) {

@@ -76,6 +76,9 @@ func (s *Service) GetInventoryObjects(ctx context.Context, platform gsf.Platform
 	playerItems := make([]types.PlayerItem, 0, len(itemRows))
 	for _, r := range itemRows {
 		item, err := s.GetItem(ctx, platform, r.itemID)
+		if errors.Is(err, ErrNoAssetFile) {
+			continue
+		}
 		if err != nil {
 			return playerItems, wrap.IfErr(op, err)
 		}
@@ -86,6 +89,9 @@ func (s *Service) GetInventoryObjects(ctx context.Context, platform gsf.Platform
 				continue
 			}
 			upgradeItem, err := s.GetItem(ctx, platform, u.itemID)
+			if errors.Is(err, ErrNoAssetFile) {
+				continue
+			}
 			if err != nil {
 				return nil, wrap.IfErr(op, err)
 			}
@@ -142,6 +148,9 @@ func (s *Service) GetOutfitItems(ctx context.Context, platform gsf.Platform, pla
 	playerItems := make([]types.PlayerItem, 0, len(itemRows))
 	for _, r := range itemRows {
 		item, err := s.GetItem(ctx, platform, r.itemID)
+		if errors.Is(err, ErrNoAssetFile) {
+			continue
+		}
 		if err != nil {
 			return playerItems, wrap.IfErr(op, err)
 		}
