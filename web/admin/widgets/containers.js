@@ -1,8 +1,47 @@
-import { w2form, w2grid, w2layout, w2popup } from '/lib/w2ui.es6.min.js'
+import { w2form, w2grid, w2layout, w2popup, w2utils } from '/lib/w2ui.es6.min.js'
 import * as helpers from '/lib/w2ui.helpers.js'
+import * as dashboard from '../dashboard.js'
 
 export function createContainerLayout() {
-  const containerGrid = new w2grid({
+  const { containerAssetGrid, loadContainerAssets } = createContainerAssetGrid()
+  const { containerPackageGrid, loadContainerPackages } = createContainerPackageGrid()
+  const containerGrid = createContainerGrid(loadContainer)
+
+  function loadContainer(containerID, name) {
+    loadContainerAssets(containerID, name)
+    loadContainerPackages(containerID, name)
+  }
+
+  const subLayout = new w2layout({
+    name: 'containerSubLayout',
+    padding: 5,
+    panels: [
+      { type: 'top', size: '50%', resizable: true, html: containerAssetGrid },
+      { type: 'main', size: '50%', html: containerPackageGrid },
+    ],
+    onDestroy: function() {
+      containerAssetGrid.destroy()
+      containerPackageGrid.destroy()
+    },
+  })
+
+  return new w2layout({
+    name: 'assetContainerLayout',
+    padding: 5,
+    panels: [
+      { type: 'left', size: '50%', resizable: true, html: containerGrid },
+      { type: 'main', size: '50%', html: subLayout },
+    ],
+    onRender: function() { loadContainer(0) },
+    onDestroy: function() {
+      containerGrid.destroy()
+      subLayout.destroy()
+    },
+  })
+}
+
+function createContainerGrid(loadContainer) {
+  return new w2grid({
     name: 'containerGrid',
     header: '<i class="fa fa-folder-open"></i> Asset Containers',
     url: {
@@ -23,8 +62,15 @@ export function createContainerLayout() {
       toolbarSearch: true,
       toolbarReload: true,
       searchSave: false,
+      lineNumbers: true,
     },
     columns: [
+      {
+        field: 'icon',
+        text: x => x.field ? '' : 'Icon',
+        size: '40px',
+        render: 'icon-sm',
+      },
       {
         field: 'id',
         text: 'ID',
@@ -34,31 +80,24 @@ export function createContainerLayout() {
         searchable: 'int',
       },
       {
-        field: 'icon',
-        text: x => x.field ? '' : 'Icon',
-        size: '40px',
-        render: 'icon-sm',
-      },
-      {
         field: 'oid',
         text: 'Container OID',
+        size: '160px',
         render: 'text',
-        size: '135px',
+        info: {
+          fields: {
+            'OID': 'oid:text',
+            'OID Values': 'oid_str:text',
+          },
+        },
         sortable: true,
+        searchAll: true,
         searchable: 'text',
-      },
-      {
-        field: 'oid_str',
-        text: 'OID Details',
-        size: '135px',
-        render: 'text',
-        sortable: true,
-        hidden: true,
       },
       {
         field: 'oid_type',
         text: 'OID Type',
-        size: '135px',
+        size: '80px',
         render: 'dropdown',
         sortable: true,
         searchable: { type: 'enum', options: helpers.remoteListOptions('/api/v1/oidtype/dropdown') },
@@ -66,17 +105,10 @@ export function createContainerLayout() {
       {
         field: 'name',
         text: 'Container Name',
-        render: 'text',
         size: '200px',
-        sortable: true,
-        searchable: 'text',
-      },
-      {
-        field: 'ptag',
-        text: 'PTag',
-        size: '120px',
         render: 'text',
         sortable: true,
+        searchAll: true,
         searchable: 'text',
       },
       {
@@ -91,6 +123,15 @@ export function createContainerLayout() {
         size: '60px',
         sortable: true,
       },
+      {
+        field: 'ptag',
+        text: 'PTag',
+        size: '90px',
+        render: 'text',
+        sortable: true,
+        searchAll: true,
+        searchable: 'text',
+      },
     ],
     defaultOperator: {
       'text': 'contains',
@@ -101,16 +142,25 @@ export function createContainerLayout() {
     onAdd: function(event) { openContainerPopup(event) },
     onEdit: function(event) { openContainerPopup(event) },
     onDblClick: function(event) { openContainerPopup(event) },
-    onSelect: function(event) { reloadSubGrids(event) },
+    onSearch: function(event) { helpers.searchAllFilter(event) },
+    onSelect: async function(event) {
+      await event.complete
+      const selection = event.owner.getSelection()
+      const container = selection.length == 1 ? event.owner.get(selection[0]) : null
+      loadContainer(container?.id ?? 0, container?.name)
+    },
     onDelete: async function(event) {
       await event.complete
-      clearSubGrids()
+      loadContainer(0)
     },
   })
+}
 
+export function createContainerAssetGrid() {
+  const header = '<i class="fa fa-list"></i> Asset Map'
   const containerAssetGrid = new w2grid({
-    name: 'containerAssetGrid',
-    header: '<i class="fa fa-list"></i> Asset Map',
+    name: `containerAssetGrid_${Date.now()}`,
+    header: header,
     url: {
       get: '/api/v1/container/:id/asset/grid',
       save: '/api/v1/container/asset/grid',
@@ -118,7 +168,7 @@ export function createContainerLayout() {
     },
     routeData: { id: 0 },
     recid: 'id',
-    recordHeight: 28,
+    recordHeight: 24,
     reorderRows: true,
     disableCVS: true,
     show: {
@@ -132,6 +182,7 @@ export function createContainerLayout() {
       toolbarSearch: false,
       toolbarReload: true,
       searchSave: false,
+      lineNumbers: true,
     },
     columns: [
       {
@@ -145,13 +196,18 @@ export function createContainerLayout() {
         text: 'Windows Asset',
         render: 'dropdown-tooltip',
         size: '50%',
+        min: 120,
+        style: 'font-size: 10px;',
         editable: helpers.remoteListOptions('/api/v1/asset/dropdown'),
+        tooltip: 'Main file of the row, its asset type and group are used for all clients; can be empty only when the Unity 3 asset is set',
       },
       {
         field: 'osx_asset',
         text: 'OSX Asset',
         render: 'dropdown-tooltip',
         size: '50%',
+        min: 120,
+        style: 'font-size: 10px;',
         editable: helpers.remoteListOptions('/api/v1/asset/dropdown'),
         tooltip: 'Overrides the Windows asset on macOS; empty means the Windows asset is used there too',
       },
@@ -160,26 +216,63 @@ export function createContainerLayout() {
         text: 'Unity 3 Asset',
         render: 'dropdown-tooltip',
         size: '50%',
+        min: 120,
+        style: 'font-size: 10px;',
         editable: helpers.remoteListOptions('/api/v1/asset/dropdown'),
         tooltip: 'Bundle for the old client on Unity 3; not needed for texts, images and audio',
       },
       {
         field: 'res_name',
         text: 'Res Name',
-        size: '200px',
-        render: 'hover',
+        size: '120px',
+        render: 'text-tooltip',
+        style: 'font-size: 10px;',
         editable: { type: 'text' },
         tooltip: 'Overrides the name of the asset for all clients; empty means its own name',
       },
     ],
+    contextMenu: [
+      { id: 'win_asset', text: 'Go to Windows Asset', icon: 'fa-brands fa-windows' },
+      { id: 'osx_asset', text: 'Go to OSX Asset', icon: 'fa-brands fa-apple' },
+      { id: 'unity3_asset', text: 'Go to Unity 3 Asset', icon: 'fa-brands fa-unity' },
+    ],
+    onContextMenu: function(event) {
+      const record = event.owner.get(event.detail.recid)
+      event.owner.contextMenu.forEach(item => {
+        item.disabled = !record?.[item.id]?.id
+      })
+    },
+    onContextMenuClick: async function(event) {
+      const asset = event.owner.get(event.detail.recid)[event.detail.menuItem.id]
+      await dashboard.dashboardSidebar.get('assets').onClick()
+      const assetGrid = dashboard.tabManager.GetTabs().get('assets').component
+      assetGrid.search([{ field: 'id', value: asset.id }])
+    },
     onAdd: function(event) { openContainerAssetPopup(event) },
     onSave: function(event) { helpers.reloadOnSuccess(event) },
     onReorderRow: function(event) { helpers.w2reorder(event, { url: '/api/v1/container/asset/reorder' }) },
   })
 
+  async function loadContainerAssets(containerID, name) {
+    containerAssetGrid.routeData.id = containerID
+    containerAssetGrid.header = name ? `${header}: ${w2utils.encodeTags(name)}` : header
+    if (containerID == 0) {
+      containerAssetGrid.clear()
+      containerAssetGrid.toolbar.disable('w2ui-add')
+    } else {
+      await containerAssetGrid.reload()
+      containerAssetGrid.toolbar.enable('w2ui-add')
+    }
+  }
+
+  return { containerAssetGrid, loadContainerAssets }
+}
+
+export function createContainerPackageGrid() {
+  const header = '<i class="fa fa-box-open"></i> Asset Packages'
   const containerPackageGrid = new w2grid({
-    name: 'containerPackageGrid',
-    header: '<i class="fa fa-box-open"></i> Asset Packages',
+    name: `containerPackageGrid_${Date.now()}`,
+    header: header,
     url: {
       get: '/api/v1/container/:id/package/grid',
       save: '/api/v1/container/package/grid',
@@ -187,7 +280,7 @@ export function createContainerLayout() {
     },
     routeData: { id: 0 },
     recid: 'id',
-    recordHeight: 28,
+    recordHeight: 24,
     reorderRows: true,
     disableCVS: true,
     show: {
@@ -201,6 +294,7 @@ export function createContainerLayout() {
       toolbarSearch: false,
       toolbarReload: true,
       searchSave: false,
+      lineNumbers: true,
     },
     columns: [
       {
@@ -210,11 +304,12 @@ export function createContainerLayout() {
         hidden: true,
       },
       {
-        field: 'pkg_container',
-        text: 'Package Container',
+        field: 'package',
+        text: 'Package',
         render: 'dropdown-tooltip',
         size: '100%',
-        editable: helpers.remoteListOptions('/api/v1/container/dropdown'),
+        style: 'font-size: 10px;',
+        editable: helpers.remoteListOptions('/api/v1/container/package/dropdown'),
       },
     ],
     onAdd: function(event) { openContainerPackagePopup(event) },
@@ -222,55 +317,19 @@ export function createContainerLayout() {
     onReorderRow: function(event) { helpers.w2reorder(event, { url: '/api/v1/container/package/reorder' }) },
   })
 
-  const subLayout = new w2layout({
-    name: 'assetContainerSubLayout',
-    padding: 5,
-    panels: [
-      { type: 'top', size: '50%', resizable: true, html: containerAssetGrid },
-      { type: 'main', size: '50%', html: containerPackageGrid },
-    ],
-    onDestroy: function() {
-      containerAssetGrid.destroy()
-      containerPackageGrid.destroy()
-    },
-  })
-
-  function clearSubGrids() {
-    containerAssetGrid.routeData.id = 0
-    containerPackageGrid.routeData.id = 0
-    containerAssetGrid.clear()
-    containerPackageGrid.clear()
-    containerAssetGrid.toolbar.disable('w2ui-add')
-    containerPackageGrid.toolbar.disable('w2ui-add')
-  }
-
-  async function reloadSubGrids(event) {
-    await event.complete
-    const selection = event.owner.getSelection()
-    if (selection.length != 1) {
-      clearSubGrids()
+  async function loadContainerPackages(containerID, name) {
+    containerPackageGrid.routeData.id = containerID
+    containerPackageGrid.header = name ? `${header}: ${w2utils.encodeTags(name)}` : header
+    if (containerID == 0) {
+      containerPackageGrid.clear()
+      containerPackageGrid.toolbar.disable('w2ui-add')
     } else {
-      containerAssetGrid.routeData.id = selection[0]
-      containerPackageGrid.routeData.id = selection[0]
-      await Promise.all([containerAssetGrid.reload(), containerPackageGrid.reload()])
-      containerAssetGrid.toolbar.enable('w2ui-add')
+      await containerPackageGrid.reload()
       containerPackageGrid.toolbar.enable('w2ui-add')
     }
   }
 
-  return new w2layout({
-    name: 'assetContainerLayout',
-    padding: 5,
-    panels: [
-      { type: 'left', size: '50%', resizable: true, html: containerGrid },
-      { type: 'main', size: '50%', html: subLayout },
-    ],
-    onRender: function() { clearSubGrids() },
-    onDestroy: function() {
-      containerGrid.destroy()
-      subLayout.destroy()
-    },
-  })
+  return { containerPackageGrid, loadContainerPackages }
 }
 
 function openContainerPopup(event) {
@@ -328,7 +387,7 @@ function openContainerPopup(event) {
         type: 'text',
         html: {
           label: 'PTag',
-          attr: 'style="width:100%;"',
+          attr: 'style="width:100%;" placeholder="only for a package: coremaze (yard), maze.house (house)"',
           span: 6,
           column: 0,
         },
@@ -433,12 +492,12 @@ function openContainerPackagePopup(event) {
     focus: -1,
     fields: [
       {
-        field: 'pkg_container',
+        field: 'package',
         type: 'list',
         required: true,
-        options: helpers.remoteListOptions('/api/v1/container/dropdown'),
+        options: helpers.remoteListOptions('/api/v1/container/package/dropdown'),
         html: {
-          label: 'Package Container',
+          label: 'Package',
           attr: 'style="width:100%;" placeholder="Type to search..."',
           span: 6,
           column: 0,

@@ -40,7 +40,7 @@ func (h *Handler) PostQuestStepForm(w http.ResponseWriter, r *http.Request) erro
 	} else {
 		err = h.svc.UpdateQuestStep(r.Context(), req)
 	}
-	if errors.Is(err, services.ErrQuestExists) {
+	if errors.Is(err, services.ErrContainerExists) {
 		return wrap.WithHTTPStatus(err, http.StatusConflict)
 	} else if err != nil {
 		return err

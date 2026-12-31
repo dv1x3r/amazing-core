@@ -1,11 +1,9 @@
 package routes
 
 import (
-	"errors"
 	"net/http"
 	"strconv"
 
-	"github.com/dv1x3r/amazing-core/internal/api/services"
 	"github.com/dv1x3r/amazing-core/internal/lib/wrap"
 	"github.com/dv1x3r/w2go/w2"
 )
@@ -24,37 +22,4 @@ func (h *Handler) GetPlayerBuildingGrid(w http.ResponseWriter, r *http.Request) 
 		return err
 	}
 	return res.Write(w)
-}
-
-func (h *Handler) PostPlayerBuildingForm(w http.ResponseWriter, r *http.Request) error {
-	id, err := strconv.Atoi(r.PathValue("id"))
-	if err != nil {
-		return wrap.WithHTTPStatus(err, http.StatusBadRequest)
-	}
-	req, err := w2.ParseSaveFormRequest[services.PlayerBuilding](r.Body)
-	if err != nil {
-		return wrap.WithHTTPStatus(err, http.StatusBadRequest)
-	}
-	if req.Record.ID == 0 {
-		req.Record.ID, err = h.svc.CreatePlayerBuilding(r.Context(), req, id)
-	} else {
-		err = h.svc.UpdatePlayerBuilding(r.Context(), req)
-	}
-	if errors.Is(err, services.ErrPlayerBuildingExists) {
-		return wrap.WithHTTPStatus(err, http.StatusConflict)
-	} else if err != nil {
-		return err
-	}
-	return w2.NewSaveFormResponse(req.Record.ID).Write(w)
-}
-
-func (h *Handler) PostPlayerBuildingRemove(w http.ResponseWriter, r *http.Request) error {
-	req, err := w2.ParseRemoveGridRequest(r.Body)
-	if err != nil {
-		return wrap.WithHTTPStatus(err, http.StatusBadRequest)
-	}
-	if err := h.svc.DeletePlayerBuildings(r.Context(), req); err != nil {
-		return err
-	}
-	return w2.NewSuccessResponse().Write(w, http.StatusOK)
 }

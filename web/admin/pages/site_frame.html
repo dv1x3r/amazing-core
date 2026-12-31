@@ -8,7 +8,7 @@
   </p>
   <p>
     The client finds a file by the exact <code>res_name</code>, case-sensitive.
-    The names from the cache can be wrong, rename the file to the name the client asks for.
+    When the file has another name, set <b>Res Name</b> in the asset map.
     <br>
     The type matters only for <code>Audio</code>, <code>Config_Text</code>, <code>LocalizedText</code>,
     <code>Movie_Unity3D</code>, <code>Nix_Animation_Unity3D</code>,
@@ -132,14 +132,14 @@
       <br>
       <code>nixsounds.unity3d</code>, <code>nixShieldExplode.unity3d</code>: the sounds and the shield explosion.
       <br>
-      <code>ninjaSpawnIn_comboAnim.unity3d</code>, <code>ninjaSpawnOut_comboAnim.unity3d</code>
-      (<code>Nix_Animation_Unity3D</code>): the spawn smoke.
+      <code>theNix_*.unity3d</code>: the movements of the Nix, like clawing and kicking.
       <br>
-      <code>&lt;spawn point&gt;_Loop_comboAnim.unity3d</code> (<code>Nix_Animation_Unity3D</code>):
-      the props of the spawn points.
+      <code>ninjaSpawnIn_comboAnim.unity3d</code>, <code>ninjaSpawnOut_comboAnim.unity3d</code>: the spawn smoke.
       <br>
-      The files with hash names (<code>Nix_Animation_Unity3D</code>):
-      the animations of the Nix (<code>theNix_*</code> inside), only their type matters.
+      <code>*_Loop_comboAnim.unity3d</code>: the stars around the Nix, only for Unity 3.
+      The Unity 5 files show a second Nix instead.
+      <br>
+      The movements, the smoke and the stars need the type <code>Nix_Animation_Unity3D</code>.
     </p>
   </section>
 

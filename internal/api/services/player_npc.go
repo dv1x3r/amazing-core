@@ -3,7 +3,6 @@ package services
 import (
 	"context"
 	"database/sql"
-	"errors"
 
 	"github.com/dv1x3r/amazing-core/internal/lib/wrap"
 	"github.com/dv1x3r/w2go/w2"
@@ -12,13 +11,13 @@ import (
 	"github.com/huandu/go-sqlbuilder"
 )
 
-var ErrPlayerNPCExists = errors.New("player already has this npc")
-
 type PlayerNPC struct {
-	ID       int            `json:"id"`
-	NPC      w2.Dropdown    `json:"npc"`
-	Points   w2.Field[int]  `json:"points"`
-	IsFriend w2.Field[bool] `json:"is_friend"`
+	ID        int         `json:"id"`
+	Icon      string      `json:"icon"`
+	NPC       string      `json:"npc"`
+	Points    int         `json:"points"`
+	IsFriend  bool        `json:"is_friend"`
+	CreatedAt w2.UnixTime `json:"created_at"`
 }
 
 func (s *Service) GetPlayerNPCGrid(ctx context.Context, req w2.GetGridRequest, playerID int) (w2.GetGridResponse[PlayerNPC], error) {
@@ -27,72 +26,35 @@ func (s *Service) GetPlayerNPCGrid(ctx context.Context, req w2.GetGridRequest, p
 		From: "player_npc as pn",
 		Select: []string{
 			"pn.id",
-			"pn.npc_id",
-			"n.name as npc_name",
+			"icon.cdnid",
+			"n.name as npc",
 			"pn.points",
 			"pn.is_friend",
+			"pn.created_at",
 		},
 		Build: func(sb *sqlbuilder.SelectBuilder, opts w2db.GetGridBuildOptions) {
 			sb.Join("npc as n", "n.id = pn.npc_id")
+			sb.JoinWithOption(sqlbuilder.LeftJoin, containerIconJoin, "icon.container_id = n.container_id and icon.rn = 1")
 			sb.Where(sb.EQ("pn.player_id", playerID))
 			if !opts.Counting {
 				sb.OrderByAsc("pn.id")
 			}
 		},
 		Scan: func(rows *sql.Rows, record *PlayerNPC) error {
-			return rows.Scan(
+			var icon *string
+			if err := rows.Scan(
 				&record.ID,
-				&record.NPC.ID,
-				&record.NPC.Text,
+				&icon,
+				&record.NPC,
 				&record.Points,
 				&record.IsFriend,
-			)
+				&record.CreatedAt,
+			); err != nil {
+				return err
+			}
+			record.Icon = s.iconURL(icon)
+			return nil
 		},
 	})
 	return res, wrap.IfErr(op, err)
-}
-
-func (s *Service) CreatePlayerNPC(ctx context.Context, req w2.SaveFormRequest[PlayerNPC], playerID int) (int, error) {
-	const op = "api.Service.CreatePlayerNPC"
-	id, err := w2db.InsertContext(ctx, s.store.DB(), w2db.InsertOptions{
-		Into: "player_npc",
-		Values: map[string]any{
-			"player_id": playerID,
-			"npc_id":    req.Record.NPC.ID,
-			"points":    req.Record.Points,
-			"is_friend": req.Record.IsFriend,
-		},
-	})
-	if s.store.IsErrConstraintUnique(err) {
-		return 0, ErrPlayerNPCExists
-	}
-	return id, wrap.IfErr(op, err)
-}
-
-func (s *Service) UpdatePlayerNPC(ctx context.Context, req w2.SaveFormRequest[PlayerNPC]) error {
-	const op = "api.Service.UpdatePlayerNPC"
-	_, err := w2db.UpdateContext(ctx, s.store.DB(), w2db.UpdateOptions{
-		Update: "player_npc",
-		Values: map[string]any{
-			"npc_id":    req.Record.NPC.ID,
-			"points":    req.Record.Points,
-			"is_friend": req.Record.IsFriend,
-		},
-		Where: map[string]any{
-			"id": req.Record.ID,
-		},
-	})
-	if s.store.IsErrConstraintUnique(err) {
-		return ErrPlayerNPCExists
-	}
-	return wrap.IfErr(op, err)
-}
-
-func (s *Service) DeletePlayerNPCs(ctx context.Context, req w2.RemoveGridRequest) error {
-	const op = "api.Service.DeletePlayerNPCs"
-	_, err := w2db.RemoveGridContext(ctx, s.store.DB(), req, w2db.RemoveGridOptions{
-		From:    "player_npc",
-		IDField: "id",
-	})
-	return wrap.IfErr(op, err)
 }

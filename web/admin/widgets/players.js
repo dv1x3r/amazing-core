@@ -1,4 +1,4 @@
-import { w2form, w2grid, w2layout, w2popup, w2utils } from '/lib/w2ui.es6.min.js'
+import { w2form, w2grid, w2layout, w2utils } from '/lib/w2ui.es6.min.js'
 import * as helpers from '/lib/w2ui.helpers.js'
 
 let selectedPlayerID = null
@@ -26,39 +26,54 @@ export function createPlayerLayout() {
       toolbarSearch: true,
       toolbarReload: true,
       searchSave: false,
+      lineNumbers: true,
     },
     columns: [
       {
         field: 'id',
         text: 'ID',
         size: '60px',
+        hidden: true,
+        sortable: true,
         searchable: 'int',
       },
       {
         field: 'oid',
         text: 'Player OID',
+        size: '160px',
         render: 'text',
-        size: '135px',
+        info: {
+          fields: {
+            'OID': 'oid:text',
+            'OID Values': 'oid_str:text',
+          },
+        },
+        sortable: true,
         searchable: 'text',
-      },
-      {
-        field: 'oid_str',
-        text: 'OID Details',
-        size: '135px',
-        render: 'text',
-        hidden: true,
       },
       {
         field: 'username',
         text: 'Username',
-        render: 'text',
         size: '135px',
+        render: 'text',
+        sortable: true,
         searchable: 'text',
+      },
+      {
+        field: 'created_at',
+        text: 'Created Date',
+        size: '135px',
+        render: 'datetime',
+        hidden: true,
+        sortable: true,
       },
     ],
     defaultOperator: {
       'text': 'contains',
     },
+    sortData: [
+      { field: 'oid', direction: 'desc' },
+    ],
     onSelect: async function(event) {
       await event.complete
       const selection = event.owner.getSelection()
@@ -83,8 +98,8 @@ export function createPlayerLayout() {
             { id: 'outfits', text: 'Outfits' },
             { id: 'items', text: 'Items' },
             { id: 'mazes', text: 'Mazes' },
-            { id: 'npcs', text: 'NPCs' },
             { id: 'buildings', text: 'Buildings' },
+            { id: 'npcs', text: 'NPCs' },
             { id: 'quests', text: 'Quests' },
           ],
           onClick(event) {
@@ -120,11 +135,11 @@ export function createPlayerLayout() {
       case 'mazes':
         subLayout.html('main', createPlayerMazesGrid())
         break
-      case 'npcs':
-        subLayout.html('main', createPlayerNPCsGrid())
-        break
       case 'buildings':
         subLayout.html('main', createPlayerBuildingsGrid())
+        break
+      case 'npcs':
+        subLayout.html('main', createPlayerNPCsGrid())
         break
       case 'quests':
         subLayout.html('main', createPlayerQuestsGrid())
@@ -188,6 +203,7 @@ function createPlayerDetailsForm() {
       {
         field: 'username',
         type: 'text',
+        required: true,
         disabled: selectedPlayerID == null,
         html: {
           label: 'Username',
@@ -205,18 +221,6 @@ function createPlayerDetailsForm() {
         html: {
           label: 'Family Name',
           attr: 'style="width:100%;"',
-          span: 6,
-          column: 0,
-        },
-      },
-      {
-        field: 'active_avatar',
-        type: 'list',
-        options: helpers.remoteListOptions(`/api/v1/player/${selectedPlayerID}/avatar/dropdown`),
-        disabled: selectedPlayerID == null,
-        html: {
-          label: 'Active Avatar',
-          attr: 'style="width:100%;" placeholder="Type to search..."',
           span: 6,
           column: 0,
         },
@@ -334,7 +338,6 @@ function createPlayerAvatarsGrid() {
     name: 'playerAvatarGrid',
     url: {
       get: '/api/v1/player/:id/avatar/grid',
-      remove: '/api/v1/player/avatar/remove',
     },
     routeData: { id: selectedPlayerID ?? 0 },
     recid: 'id',
@@ -342,152 +345,61 @@ function createPlayerAvatarsGrid() {
     disableCVS: true,
     show: {
       footer: true,
-      toolbar: true,
-      toolbarAdd: true,
-      toolbarEdit: true,
-      toolbarDelete: true,
-      toolbarSave: false,
-      toolbarSearch: false,
-      toolbarReload: true,
-      searchSave: false,
+      lineNumbers: true,
     },
     columns: [
+      {
+        field: 'icon',
+        text: x => x.field ? '' : 'Icon',
+        size: '40px',
+        render: 'icon-sm',
+      },
       {
         field: 'id',
         text: 'ID',
         size: '60px',
+        hidden: true,
       },
       {
         field: 'oid',
         text: 'Player Avatar OID',
-        size: '135px',
+        size: '160px',
         render: 'text',
-      },
-      {
-        field: 'oid_str',
-        text: 'OID Details',
-        size: '135px',
-        render: 'text',
+        info: {
+          fields: {
+            'OID': 'oid:text',
+            'OID Values': 'oid_str:text',
+          },
+        },
         hidden: true,
       },
       {
         field: 'name',
-        text: 'Player Avatar Name',
-        render: 'text',
+        text: 'Player Avatar',
         size: '200px',
+        render: 'text',
       },
       {
         field: 'avatar',
         text: 'Avatar',
         size: '200px',
-        render: 'dropdown',
+        render: 'text',
       },
       {
         field: 'outfit_no',
         text: 'Outfit No',
-        size: '120px',
+        size: '80px',
         render: 'int',
       },
       {
         field: 'is_active',
         text: 'Active',
+        size: '70px',
         render: 'toggle',
-        size: '60px',
       },
     ],
-    onRender: function(event) {
-      if (selectedPlayerID == null) {
-        event.owner.toolbar.disable('w2ui-add')
-      }
-    },
-    onAdd: function(event) { openPlayerAvatarPopup(event) },
-    onEdit: function(event) { openPlayerAvatarPopup(event) },
-    onDblClick: function(event) { openPlayerAvatarPopup(event) },
+    onDelete: function(event) { event.preventDefault() },
   })
-}
-
-function openPlayerAvatarPopup(event) {
-  const record = event.owner.get(event.detail.recid)
-  const isEditMode = record != null
-  const form = new w2form({
-    name: 'playerAvatarForm',
-    url: '/api/v1/player/:id/avatar/form',
-    routeData: { id: selectedPlayerID ?? 0 },
-    record: record ?? { outfit_no: 1 },
-    fields: [
-      {
-        field: 'id',
-        type: 'text',
-        html: {
-          label: 'ID',
-          attr: 'size="15" readonly',
-          span: 6,
-          column: 0,
-        },
-      },
-      {
-        field: 'oid',
-        type: 'text',
-        html: {
-          label: 'Player Avatar OID',
-          attr: 'size="20" placeholder="Automatic"',
-          span: 6,
-          column: 0,
-        },
-      },
-      {
-        field: 'name',
-        type: 'text',
-        required: true,
-        html: {
-          label: 'Player Avatar Name',
-          attr: 'style="width:100%;"',
-          span: 6,
-          column: 0,
-        },
-      },
-      {
-        field: 'avatar',
-        type: 'list',
-        required: true,
-        options: helpers.remoteListOptions('/api/v1/avatar/dropdown'),
-        html: {
-          label: 'Avatar',
-          attr: 'style="width:100%;" placeholder="Type to search..."',
-          span: 6,
-          column: 0,
-        },
-      },
-      {
-        field: 'outfit_no',
-        type: 'int',
-        required: true,
-        html: {
-          label: 'Outfit No',
-          attr: 'size="15"',
-          span: 6,
-          column: 0,
-        },
-      },
-    ],
-    actions: {
-      async Save() {
-        const res = await this.save()
-        if (res.status == 'success') {
-          event.owner.reload()
-          w2popup.close()
-        }
-      },
-      Cancel() { w2popup.close() },
-    },
-  })
-  w2popup.open({
-    title: isEditMode ? 'Edit Player Avatar' : 'New Player Avatar',
-    body: '<div id="popup-form" style="width: 100%; height: 100%;"></div>',
-    width: 600, height: 340, showMax: false, resizable: false,
-  })
-    .then(() => form.render('#popup-form'))
-    .close(() => form.destroy())
 }
 
 function createPlayerOutfitsGrid() {
@@ -495,7 +407,6 @@ function createPlayerOutfitsGrid() {
     name: 'playerOutfitGrid',
     url: {
       get: '/api/v1/player/:id/outfit/grid',
-      remove: '/api/v1/player/outfit/remove',
     },
     routeData: { id: selectedPlayerID ?? 0 },
     recid: 'id',
@@ -503,129 +414,43 @@ function createPlayerOutfitsGrid() {
     disableCVS: true,
     show: {
       footer: true,
-      toolbar: true,
-      toolbarAdd: true,
-      toolbarEdit: true,
-      toolbarDelete: true,
-      toolbarSave: false,
-      toolbarSearch: false,
-      toolbarReload: true,
-      searchSave: false,
+      lineNumbers: true,
     },
     columns: [
       {
         field: 'id',
         text: 'ID',
         size: '60px',
+        hidden: true,
       },
       {
         field: 'oid',
         text: 'Player Outfit OID',
-        size: '135px',
+        size: '160px',
         render: 'text',
-      },
-      {
-        field: 'oid_str',
-        text: 'OID Details',
-        size: '135px',
-        render: 'text',
+        info: {
+          fields: {
+            'OID': 'oid:text',
+            'OID Values': 'oid_str:text',
+          },
+        },
         hidden: true,
       },
       {
         field: 'player_avatar',
         text: 'Player Avatar',
-        size: '300px',
-        render: 'dropdown',
+        size: '200px',
+        render: 'text',
       },
       {
         field: 'outfit_no',
         text: 'Outfit No',
-        size: '120px',
+        size: '80px',
         render: 'int',
       },
     ],
-    onRender: function(event) {
-      if (selectedPlayerID == null) {
-        event.owner.toolbar.disable('w2ui-add')
-      }
-    },
-    onAdd: function(event) { openPlayerOutfitPopup(event) },
-    onEdit: function(event) { openPlayerOutfitPopup(event) },
-    onDblClick: function(event) { openPlayerOutfitPopup(event) },
+    onDelete: function(event) { event.preventDefault() },
   })
-}
-
-function openPlayerOutfitPopup(event) {
-  const record = event.owner.get(event.detail.recid)
-  const isEditMode = record != null
-  const form = new w2form({
-    name: 'playerOutfitForm',
-    url: '/api/v1/player/outfit/form',
-    focus: -1,
-    record: record ?? { outfit_no: 1 },
-    fields: [
-      {
-        field: 'id',
-        type: 'text',
-        html: {
-          label: 'ID',
-          attr: 'size="15" readonly',
-          span: 6,
-          column: 0,
-        },
-      },
-      {
-        field: 'oid',
-        type: 'text',
-        html: {
-          label: 'Player Outfit OID',
-          attr: 'size="20" placeholder="Automatic"',
-          span: 6,
-          column: 0,
-        },
-      },
-      {
-        field: 'player_avatar',
-        type: 'list',
-        required: true,
-        options: helpers.remoteListOptions(`/api/v1/player/${selectedPlayerID}/avatar/dropdown`),
-        html: {
-          label: 'Player Avatar',
-          attr: 'style="width:100%;" placeholder="Type to search..."',
-          span: 6,
-          column: 0,
-        },
-      },
-      {
-        field: 'outfit_no',
-        type: 'int',
-        required: true,
-        html: {
-          label: 'Outfit No',
-          attr: 'size="15"',
-          span: 6,
-          column: 0,
-        },
-      },
-    ],
-    actions: {
-      async Save() {
-        const res = await this.save()
-        if (res.status == 'success') {
-          event.owner.reload()
-          w2popup.close()
-        }
-      },
-      Cancel() { w2popup.close() },
-    },
-  })
-  w2popup.open({
-    title: isEditMode ? 'Edit Player Outfit' : 'New Player Outfit',
-    body: '<div id="popup-form" style="width: 100%; height: 100%;"></div>',
-    width: 600, height: 300, showMax: false, resizable: false,
-  })
-    .then(() => form.render('#popup-form'))
-    .close(() => form.destroy())
 }
 
 function createPlayerItemsGrid() {
@@ -633,7 +458,6 @@ function createPlayerItemsGrid() {
     name: 'playerItemGrid',
     url: {
       get: '/api/v1/player/:id/item/grid',
-      remove: '/api/v1/player/item/remove',
     },
     routeData: { id: selectedPlayerID ?? 0 },
     recid: 'id',
@@ -641,62 +465,62 @@ function createPlayerItemsGrid() {
     disableCVS: true,
     show: {
       footer: true,
-      toolbar: true,
-      toolbarAdd: true,
-      toolbarEdit: true,
-      toolbarDelete: true,
-      toolbarSave: false,
-      toolbarSearch: false,
-      toolbarReload: true,
-      searchSave: false,
+      lineNumbers: true,
     },
     columns: [
+      {
+        field: 'icon',
+        text: x => x.field ? '' : 'Icon',
+        size: '40px',
+        render: 'icon-sm',
+      },
       {
         field: 'id',
         text: 'ID',
         size: '60px',
+        hidden: true,
       },
       {
         field: 'oid',
         text: 'Player Item OID',
-        size: '135px',
+        size: '160px',
         render: 'text',
-      },
-      {
-        field: 'oid_str',
-        text: 'OID Details',
-        size: '135px',
-        render: 'text',
+        info: {
+          fields: {
+            'OID': 'oid:text',
+            'OID Values': 'oid_str:text',
+          },
+        },
         hidden: true,
       },
       {
         field: 'item',
         text: 'Item',
-        size: '200px',
-        render: 'dropdown',
+        size: '220px',
+        render: 'text',
       },
       {
         field: 'player_outfit',
         text: 'Player Outfit',
-        size: '200px',
-        render: 'dropdown',
+        size: '220px',
+        render: 'text',
       },
       {
         field: 'avatar_slot',
         text: 'Avatar Slot',
-        size: '200px',
-        render: 'dropdown',
+        size: '150px',
+        render: 'text',
       },
       {
         field: 'quantity',
         text: 'Quantity',
-        size: '120px',
+        size: '70px',
         render: 'int',
       },
       {
         field: 'maze',
         text: 'Placed In',
-        size: '300px',
+        size: '220px',
         render: 'text',
       },
       {
@@ -715,121 +539,18 @@ function createPlayerItemsGrid() {
       {
         field: 'parent',
         text: 'Attached To',
-        size: '300px',
+        size: '220px',
         render: 'text',
       },
       {
         field: 'ordinal',
         text: 'Mount',
-        size: '70px',
+        size: '60px',
         render: 'int',
       },
     ],
-    onRender: function(event) {
-      if (selectedPlayerID == null) {
-        event.owner.toolbar.disable('w2ui-add')
-      }
-    },
-    onAdd: function(event) { openPlayerItemPopup(event) },
-    onEdit: function(event) { openPlayerItemPopup(event) },
-    onDblClick: function(event) { openPlayerItemPopup(event) },
+    onDelete: function(event) { event.preventDefault() },
   })
-}
-
-function openPlayerItemPopup(event) {
-  const record = event.owner.get(event.detail.recid)
-  const isEditMode = record != null
-  const form = new w2form({
-    name: 'playerItemForm',
-    url: '/api/v1/player/:id/item/form',
-    routeData: { id: selectedPlayerID ?? 0 },
-    focus: -1,
-    record: record ?? { quantity: 1 },
-    fields: [
-      {
-        field: 'id',
-        type: 'text',
-        html: {
-          label: 'ID',
-          attr: 'size="15" readonly',
-          span: 6,
-          column: 0,
-        },
-      },
-      {
-        field: 'oid',
-        type: 'text',
-        html: {
-          label: 'Player Item OID',
-          attr: 'size="20" placeholder="Automatic"',
-          span: 6,
-          column: 0,
-        },
-      },
-      {
-        field: 'item',
-        type: 'list',
-        required: true,
-        options: helpers.remoteListOptions('/api/v1/item/dropdown'),
-        html: {
-          label: 'Item',
-          attr: 'style="width:100%;" placeholder="Type to search..."',
-          span: 6,
-          column: 0,
-        },
-      },
-      {
-        field: 'player_outfit',
-        type: 'list',
-        options: helpers.remoteListOptions(`/api/v1/player/${selectedPlayerID}/outfit/dropdown`),
-        html: {
-          label: 'Player Outfit',
-          attr: 'style="width:100%;" placeholder="Type to search..."',
-          span: 6,
-          column: 0,
-        },
-      },
-      {
-        field: 'avatar_slot',
-        type: 'list',
-        options: helpers.remoteListOptions('/api/v1/avatar/slot/dropdown'),
-        html: {
-          label: 'Avatar Slot',
-          attr: 'style="width:100%;" placeholder="Type to search..."',
-          span: 6,
-          column: 0,
-        },
-      },
-      {
-        field: 'quantity',
-        type: 'int',
-        required: true,
-        html: {
-          label: 'Quantity',
-          attr: 'size="15"',
-          span: 6,
-          column: 0,
-        },
-      },
-    ],
-    actions: {
-      async Save() {
-        const res = await this.save()
-        if (res.status == 'success') {
-          event.owner.reload()
-          w2popup.close()
-        }
-      },
-      Cancel() { w2popup.close() },
-    },
-  })
-  w2popup.open({
-    title: isEditMode ? 'Edit Player Item' : 'New Player Item',
-    body: '<div id="popup-form" style="width: 100%; height: 100%;"></div>',
-    width: 600, height: 380, showMax: false, resizable: false,
-  })
-    .then(() => form.render('#popup-form'))
-    .close(() => form.destroy())
 }
 
 function createPlayerMazesGrid() {
@@ -844,40 +565,38 @@ function createPlayerMazesGrid() {
     disableCVS: true,
     show: {
       footer: true,
-      toolbar: true,
-      toolbarSearch: false,
-      toolbarReload: true,
-      searchSave: false,
+      lineNumbers: true,
     },
     columns: [
       {
         field: 'id',
         text: 'ID',
         size: '60px',
+        hidden: true,
       },
       {
         field: 'oid',
         text: 'Player Maze OID',
-        size: '135px',
+        size: '160px',
         render: 'text',
-      },
-      {
-        field: 'oid_str',
-        text: 'OID Details',
-        size: '135px',
-        render: 'text',
+        info: {
+          fields: {
+            'OID': 'oid:text',
+            'OID Values': 'oid_str:text',
+          },
+        },
         hidden: true,
       },
       {
         field: 'house',
         text: 'House',
-        size: '300px',
+        size: '220px',
         render: 'text',
       },
       {
         field: 'interior',
         text: 'Interior Container',
-        size: '300px',
+        size: '220px',
         render: 'text',
       },
       {
@@ -887,6 +606,45 @@ function createPlayerMazesGrid() {
         render: 'int',
       },
     ],
+    onDelete: function(event) { event.preventDefault() },
+  })
+}
+
+function createPlayerBuildingsGrid() {
+  return new w2grid({
+    name: 'playerBuildingGrid',
+    url: {
+      get: '/api/v1/player/:id/building/grid',
+    },
+    routeData: { id: selectedPlayerID ?? 0 },
+    recid: 'id',
+    recordHeight: 28,
+    disableCVS: true,
+    show: {
+      footer: true,
+      lineNumbers: true,
+    },
+    columns: [
+      {
+        field: 'id',
+        text: 'ID',
+        size: '60px',
+        hidden: true,
+      },
+      {
+        field: 'building',
+        text: 'Building',
+        size: '220px',
+        render: 'text',
+      },
+      {
+        field: 'stage',
+        text: 'Stage',
+        size: '60px',
+        render: 'int',
+      },
+    ],
+    onDelete: function(event) { event.preventDefault() },
   })
 }
 
@@ -895,7 +653,6 @@ function createPlayerNPCsGrid() {
     name: 'playerNPCGrid',
     url: {
       get: '/api/v1/player/:id/npc/grid',
-      remove: '/api/v1/player/npc/remove',
     },
     routeData: { id: selectedPlayerID ?? 0 },
     recid: 'id',
@@ -903,31 +660,31 @@ function createPlayerNPCsGrid() {
     disableCVS: true,
     show: {
       footer: true,
-      toolbar: true,
-      toolbarAdd: true,
-      toolbarEdit: true,
-      toolbarDelete: true,
-      toolbarSave: false,
-      toolbarSearch: false,
-      toolbarReload: true,
-      searchSave: false,
+      lineNumbers: true,
     },
     columns: [
+      {
+        field: 'icon',
+        text: x => x.field ? '' : 'Icon',
+        size: '40px',
+        render: 'icon-sm',
+      },
       {
         field: 'id',
         text: 'ID',
         size: '60px',
+        hidden: true,
       },
       {
         field: 'npc',
         text: 'NPC',
         size: '200px',
-        render: 'dropdown',
+        render: 'text',
       },
       {
         field: 'points',
-        text: 'Relationship Points',
-        size: '140px',
+        text: 'NPC Points',
+        size: '80px',
         render: 'int',
       },
       {
@@ -936,206 +693,15 @@ function createPlayerNPCsGrid() {
         size: '70px',
         render: 'toggle',
       },
-    ],
-    onRender: function(event) {
-      if (selectedPlayerID == null) {
-        event.owner.toolbar.disable('w2ui-add')
-      }
-    },
-    onAdd: function(event) { openPlayerNPCPopup(event) },
-    onEdit: function(event) { openPlayerNPCPopup(event) },
-    onDblClick: function(event) { openPlayerNPCPopup(event) },
-  })
-}
-
-function openPlayerNPCPopup(event) {
-  const record = event.owner.get(event.detail.recid)
-  const isEditMode = record != null
-  const form = new w2form({
-    name: 'playerNPCForm',
-    url: '/api/v1/player/:id/npc/form',
-    routeData: { id: selectedPlayerID ?? 0 },
-    focus: -1,
-    record: record ?? { points: 0 },
-    fields: [
       {
-        field: 'id',
-        type: 'text',
-        html: {
-          label: 'ID',
-          attr: 'size="15" readonly',
-          span: 6,
-          column: 0,
-        },
-      },
-      {
-        field: 'npc',
-        type: 'list',
-        required: true,
-        options: helpers.remoteListOptions('/api/v1/npc/dropdown'),
-        html: {
-          label: 'NPC',
-          attr: 'style="width:100%;" placeholder="Type to search..."',
-          span: 6,
-          column: 0,
-        },
-      },
-      {
-        field: 'points',
-        type: 'int',
-        required: true,
-        html: {
-          label: 'Relationship Points',
-          attr: 'size="15"',
-          span: 6,
-          column: 0,
-        },
-      },
-      {
-        field: 'is_friend',
-        type: 'checkbox',
-        html: {
-          label: 'Is Friend',
-          span: 6,
-          column: 0,
-        },
+        field: 'created_at',
+        text: 'Created Date',
+        size: '135px',
+        render: 'datetime',
       },
     ],
-    actions: {
-      async Save() {
-        const res = await this.save()
-        if (res.status == 'success') {
-          event.owner.reload()
-          w2popup.close()
-        }
-      },
-      Cancel() { w2popup.close() },
-    },
+    onDelete: function(event) { event.preventDefault() },
   })
-  w2popup.open({
-    title: isEditMode ? 'Edit Player NPC' : 'New Player NPC',
-    body: '<div id="popup-form" style="width: 100%; height: 100%;"></div>',
-    width: 600, height: 300, showMax: false, resizable: false,
-  })
-    .then(() => form.render('#popup-form'))
-    .close(() => form.destroy())
-}
-
-function createPlayerBuildingsGrid() {
-  return new w2grid({
-    name: 'playerBuildingGrid',
-    url: {
-      get: '/api/v1/player/:id/building/grid',
-      remove: '/api/v1/player/building/remove',
-    },
-    routeData: { id: selectedPlayerID ?? 0 },
-    recid: 'id',
-    recordHeight: 28,
-    disableCVS: true,
-    show: {
-      footer: true,
-      toolbar: true,
-      toolbarAdd: true,
-      toolbarEdit: true,
-      toolbarDelete: true,
-      toolbarSave: false,
-      toolbarSearch: false,
-      toolbarReload: true,
-      searchSave: false,
-    },
-    columns: [
-      {
-        field: 'id',
-        text: 'ID',
-        size: '60px',
-      },
-      {
-        field: 'building',
-        text: 'Building',
-        size: '200px',
-        render: 'dropdown',
-      },
-      {
-        field: 'stage',
-        text: 'Stage',
-        size: '70px',
-        render: 'int',
-      },
-    ],
-    onRender: function(event) {
-      if (selectedPlayerID == null) {
-        event.owner.toolbar.disable('w2ui-add')
-      }
-    },
-    onAdd: function(event) { openPlayerBuildingPopup(event) },
-    onEdit: function(event) { openPlayerBuildingPopup(event) },
-    onDblClick: function(event) { openPlayerBuildingPopup(event) },
-  })
-}
-
-function openPlayerBuildingPopup(event) {
-  const record = event.owner.get(event.detail.recid)
-  const isEditMode = record != null
-  const form = new w2form({
-    name: 'playerBuildingForm',
-    url: '/api/v1/player/:id/building/form',
-    routeData: { id: selectedPlayerID ?? 0 },
-    focus: -1,
-    record: record ?? { stage: 0 },
-    fields: [
-      {
-        field: 'id',
-        type: 'text',
-        html: {
-          label: 'ID',
-          attr: 'size="15" readonly',
-          span: 6,
-          column: 0,
-        },
-      },
-      {
-        field: 'building',
-        type: 'list',
-        required: true,
-        options: helpers.remoteListOptions('/api/v1/building/dropdown'),
-        html: {
-          label: 'Building',
-          attr: 'style="width:100%;" placeholder="Type to search..."',
-          span: 6,
-          column: 0,
-        },
-      },
-      {
-        field: 'stage',
-        type: 'int',
-        required: true,
-        options: { min: 0 },
-        html: {
-          label: 'Stage',
-          attr: 'size="15"',
-          span: 6,
-          column: 0,
-        },
-      },
-    ],
-    actions: {
-      async Save() {
-        const res = await this.save()
-        if (res.status == 'success') {
-          event.owner.reload()
-          w2popup.close()
-        }
-      },
-      Cancel() { w2popup.close() },
-    },
-  })
-  w2popup.open({
-    title: isEditMode ? 'Edit Player Building' : 'New Player Building',
-    body: '<div id="popup-form" style="width: 100%; height: 100%;"></div>',
-    width: 600, height: 260, showMax: false, resizable: false,
-  })
-    .then(() => form.render('#popup-form'))
-    .close(() => form.destroy())
 }
 
 function createPlayerQuestsGrid() {
@@ -1143,7 +709,6 @@ function createPlayerQuestsGrid() {
     name: 'playerQuestGrid',
     url: {
       get: '/api/v1/player/:id/quest/grid',
-      remove: '/api/v1/player/quest/remove',
     },
     routeData: { id: selectedPlayerID ?? 0 },
     recid: 'id',
@@ -1151,142 +716,72 @@ function createPlayerQuestsGrid() {
     disableCVS: true,
     show: {
       footer: true,
-      toolbar: true,
-      toolbarAdd: true,
-      toolbarEdit: true,
-      toolbarDelete: true,
-      toolbarSave: false,
-      toolbarSearch: false,
-      toolbarReload: true,
-      searchSave: false,
+      lineNumbers: true,
     },
     columns: [
       {
         field: 'id',
         text: 'ID',
         size: '60px',
+        hidden: true,
       },
       {
         field: 'oid',
         text: 'Player Quest OID',
-        size: '135px',
+        size: '160px',
         render: 'text',
+        info: {
+          fields: {
+            'OID': 'oid:text',
+            'OID Values': 'oid_str:text',
+          },
+        },
+        hidden: true,
       },
       {
-        field: 'oid_str',
-        text: 'OID Details',
-        size: '135px',
+        field: 'npc',
+        text: 'NPC',
+        size: '200px',
         render: 'text',
-        hidden: true,
       },
       {
         field: 'quest',
         text: 'Quest',
-        size: '200px',
-        render: 'dropdown',
+        size: '220px',
+        render: 'text',
       },
       {
         field: 'state',
         text: 'State',
-        size: '200px',
-        render: 'dropdown',
+        size: '150px',
+        render: 'text',
+      },
+      {
+        field: 'progress',
+        text: 'Progress',
+        size: '80px',
+        render: 'text',
+      },
+      {
+        field: 'item',
+        text: 'Reward Item',
+        size: '220px',
+        render: 'text',
       },
       {
         field: 'created_at',
-        text: 'Created at',
+        text: 'Created Date',
         size: '135px',
         render: 'datetime',
       },
       {
         field: 'completed_at',
-        text: 'Completed at',
+        text: 'Completed Date',
         size: '135px',
         render: 'datetime',
       },
     ],
-    onRender: function(event) {
-      if (selectedPlayerID == null) {
-        event.owner.toolbar.disable('w2ui-add')
-      }
-    },
-    onAdd: function(event) { openPlayerQuestPopup(event) },
-    onEdit: function(event) { openPlayerQuestPopup(event) },
-    onDblClick: function(event) { openPlayerQuestPopup(event) },
+    onDelete: function(event) { event.preventDefault() },
   })
-}
-
-function openPlayerQuestPopup(event) {
-  const record = event.owner.get(event.detail.recid)
-  const isEditMode = record != null
-  const form = new w2form({
-    name: 'playerQuestForm',
-    url: '/api/v1/player/:id/quest/form',
-    routeData: { id: selectedPlayerID ?? 0 },
-    focus: -1,
-    record: record,
-    fields: [
-      {
-        field: 'id',
-        type: 'text',
-        html: {
-          label: 'ID',
-          attr: 'size="15" readonly',
-          span: 6,
-          column: 0,
-        },
-      },
-      {
-        field: 'oid',
-        type: 'text',
-        html: {
-          label: 'Player Quest OID',
-          attr: 'size="20" placeholder="Automatic"',
-          span: 6,
-          column: 0,
-        },
-      },
-      {
-        field: 'quest',
-        type: 'list',
-        required: true,
-        options: helpers.remoteListOptions('/api/v1/quest/dropdown'),
-        html: {
-          label: 'Quest',
-          attr: 'style="width:100%;" placeholder="Type to search..."',
-          span: 6,
-          column: 0,
-        },
-      },
-      {
-        field: 'state',
-        type: 'list',
-        required: true,
-        options: helpers.remoteListOptions('/api/v1/quest/state/dropdown'),
-        html: {
-          label: 'State',
-          attr: 'style="width:100%;" placeholder="Type to search..."',
-          span: 6,
-          column: 0,
-        },
-      },
-    ],
-    actions: {
-      async Save() {
-        const res = await this.save()
-        if (res.status == 'success') {
-          event.owner.reload()
-          w2popup.close()
-        }
-      },
-      Cancel() { w2popup.close() },
-    },
-  })
-  w2popup.open({
-    title: isEditMode ? 'Edit Player Quest' : 'New Player Quest',
-    body: '<div id="popup-form" style="width: 100%; height: 100%;"></div>',
-    width: 600, height: 300, showMax: false, resizable: false,
-  })
-    .then(() => form.render('#popup-form'))
-    .close(() => form.destroy())
 }
 

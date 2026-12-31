@@ -8,17 +8,6 @@ import (
 	"github.com/dv1x3r/w2go/w2db"
 )
 
-func (s *Service) GetAvatarsDropdown(ctx context.Context, req w2.GetDropdownRequest) (w2.GetDropdownResponse[w2.Dropdown], error) {
-	const op = "api.Service.GetAvatarsDropdown"
-	res, err := w2db.GetDropdownContext(ctx, s.store.DB(), req, w2db.GetDropdownOptions{
-		From:         "avatar",
-		IDField:      "id",
-		TextField:    "name",
-		OrderByField: "name",
-	})
-	return res, wrap.IfErr(op, err)
-}
-
 func (s *Service) GetAvatarSlotsDropdown(ctx context.Context, req w2.GetDropdownRequest) (w2.GetDropdownResponse[w2.Dropdown], error) {
 	const op = "api.Service.GetAvatarSlotsDropdown"
 	res, err := w2db.GetDropdownContext(ctx, s.store.DB(), req, w2db.GetDropdownOptions{

@@ -1,5 +1,6 @@
 import { w2form, w2grid, w2layout, w2popup } from '/lib/w2ui.es6.min.js'
 import * as helpers from '/lib/w2ui.helpers.js'
+import { createContainerAssetGrid } from './containers.js'
 
 export function createQuestLayout() {
   const npcListGrid = new w2grid({
@@ -15,14 +16,7 @@ export function createQuestLayout() {
     show: {
       header: true,
       footer: true,
-      toolbar: true,
-      toolbarAdd: false,
-      toolbarEdit: false,
-      toolbarDelete: false,
-      toolbarSave: false,
-      toolbarSearch: true,
-      toolbarReload: true,
-      searchSave: false,
+      toolbar: false,
     },
     columns: [
       {
@@ -30,7 +24,6 @@ export function createQuestLayout() {
         text: 'ID',
         size: '60px',
         hidden: true,
-        searchable: 'int',
       },
       {
         field: 'icon',
@@ -41,10 +34,9 @@ export function createQuestLayout() {
       {
         field: 'name',
         text: 'NPC Name',
-        size: '200px',
+        size: '100%',
         render: 'text',
         sortable: true,
-        searchable: 'text',
       },
       {
         field: 'quests',
@@ -54,9 +46,6 @@ export function createQuestLayout() {
         sortable: true,
       },
     ],
-    defaultOperator: {
-      'text': 'contains',
-    },
     sortData: [
       { field: 'name', direction: 'asc' },
     ],
@@ -73,7 +62,7 @@ export function createQuestLayout() {
     },
     routeData: { id: 0 },
     recid: 'id',
-    recordHeight: 28,
+    recordHeight: 26,
     reorderRows: true,
     disableCVS: true,
     show: {
@@ -97,21 +86,21 @@ export function createQuestLayout() {
         hidden: true,
       },
       {
-        field: 'name',
-        text: 'Quest Name',
-        size: '200px',
-        render: 'text',
-      },
-      {
         field: 'container',
         text: 'Asset Container',
-        size: '300px',
-        render: 'dropdown-tooltip',
+        size: '220px',
+        render: 'dropdown',
+      },
+      {
+        field: 'activity',
+        text: 'Activity',
+        size: '160px',
+        render: 'text',
       },
       {
         field: 'yard_npc',
         text: 'Yard NPC',
-        size: '120px',
+        size: '220px',
         render: 'dropdown',
       },
       {
@@ -140,8 +129,8 @@ export function createQuestLayout() {
       },
       {
         field: 'item',
-        text: 'Item',
-        size: '120px',
+        text: 'Reward Item',
+        size: '220px',
         render: 'dropdown',
       },
     ],
@@ -151,6 +140,7 @@ export function createQuestLayout() {
     onReorderRow: function(event) { helpers.w2reorder(event, { url: '/api/v1/npc/quest/reorder' }) },
     onSelect: function(event) { reloadStepGrid(event) },
     onReload: function() { clearStepGrid() },
+    onLoad: function(event) { reloadContainer(event) },
   })
 
   const stepGrid = new w2grid({
@@ -162,7 +152,7 @@ export function createQuestLayout() {
     },
     routeData: { id: 0 },
     recid: 'id',
-    recordHeight: 28,
+    recordHeight: 26,
     reorderRows: true,
     disableCVS: true,
     show: {
@@ -186,16 +176,10 @@ export function createQuestLayout() {
         hidden: true,
       },
       {
-        field: 'name',
-        text: 'Step Name',
-        size: '200px',
-        render: 'text',
-      },
-      {
         field: 'container',
         text: 'Asset Container',
-        size: '300px',
-        render: 'dropdown-tooltip',
+        size: '100%',
+        render: 'dropdown',
       },
     ],
     onAdd: function(event) { openQuestStepPopup(event) },
@@ -204,6 +188,7 @@ export function createQuestLayout() {
     onReorderRow: function(event) { helpers.w2reorder(event, { url: '/api/v1/npc/quest/reorder' }) },
     onSelect: function(event) { reloadStepRuleGrid(event) },
     onReload: function() { reloadRuleGrid(stepGrid.routeData.id) },
+    onLoad: function(event) { reloadContainer(event) },
   })
 
   const ruleGrid = new w2grid({
@@ -215,7 +200,7 @@ export function createQuestLayout() {
     },
     routeData: { id: 0 },
     recid: 'id',
-    recordHeight: 28,
+    recordHeight: 26,
     disableCVS: true,
     show: {
       header: true,
@@ -228,6 +213,7 @@ export function createQuestLayout() {
       toolbarSearch: false,
       toolbarReload: true,
       searchSave: false,
+      lineNumbers: true,
     },
     columns: [
       {
@@ -239,8 +225,8 @@ export function createQuestLayout() {
       {
         field: 'item',
         text: 'Quest Item',
-        size: '300px',
-        render: 'dropdown-tooltip',
+        size: '100%',
+        render: 'dropdown',
       },
       {
         field: 'amount',
@@ -269,6 +255,8 @@ export function createQuestLayout() {
     },
   })
 
+  const { containerAssetGrid, loadContainerAssets } = createContainerAssetGrid()
+
   function clearQuestGrid() {
     questGrid.routeData.id = 0
     questGrid.clear()
@@ -283,11 +271,23 @@ export function createQuestLayout() {
     reloadRuleGrid(0)
   }
 
+  // the assets of the same step or quest as the rules
+  async function reloadContainer(event) {
+    await event?.complete
+    const questID = ruleGrid.routeData.id
+    const quest = stepGrid.get(questID) ?? questGrid.get(questID)
+    const containerID = quest?.container.id ?? 0
+    if (containerID != containerAssetGrid.routeData.id) {
+      await loadContainerAssets(containerID, quest?.container_name)
+    }
+  }
+
   // the rules of the selected step, or of the selected quest when no step is selected
   async function reloadRuleGrid(questID) {
     ruleGrid.routeData.id = questID
     ruleGrid.clear()
     ruleGrid.toolbar.disable('w2ui-add')
+    reloadContainer()
     if (questID != 0) {
       await ruleGrid.reload()
       // a quest with steps has no rules of its own
@@ -299,6 +299,7 @@ export function createQuestLayout() {
 
   async function reloadStepGrid(event) {
     await event.complete
+    layout.get('right').tabs.click('container')
     const selection = event.owner.getSelection()
     if (selection.length != 1) {
       clearStepGrid()
@@ -312,6 +313,7 @@ export function createQuestLayout() {
 
   async function reloadStepRuleGrid(event) {
     await event.complete
+    layout.get('right').tabs.click('container')
     const selection = event.owner.getSelection()
     await reloadRuleGrid(selection.length == 1 ? selection[0] : stepGrid.routeData.id)
   }
@@ -329,24 +331,53 @@ export function createQuestLayout() {
     }
   }
 
-  return new w2layout({
+  const helpLayout = new w2layout({
+    name: 'questHelpLayout',
+    panels: [
+      { type: 'main' },
+    ],
+    onRender: async function(event) {
+      await event.complete
+      event.owner.load('main', '/admin/pages/quests.html')
+    },
+  })
+
+  const layout = new w2layout({
     name: 'questLayout',
     padding: 5,
     panels: [
-      { type: 'left', size: '350px', resizable: true, html: npcListGrid },
+      { type: 'left', size: '270px', resizable: true, html: npcListGrid },
       { type: 'main', html: subLayout },
-      { type: 'right', size: '25%', resizable: true },
+      {
+        type: 'right',
+        size: '40%',
+        resizable: true,
+        tabs: {
+          tabs: [
+            { id: 'container', text: 'Asset Container', component: containerAssetGrid },
+            { id: 'help', text: 'Information', component: helpLayout },
+          ],
+          onClick: event => tabManager.OnClick(event),
+        },
+      },
     ],
     onRender: async function(event) {
       clearQuestGrid()
+      loadContainerAssets(0)
       await event.complete
-      event.owner.load('right', '/admin/pages/quests.html')
+      event.owner.get('right').tabs.click('container')
     },
     onDestroy: function() {
       npcListGrid.destroy()
       subLayout.destroy()
+      containerAssetGrid.destroy()
+      helpLayout.destroy()
     },
   })
+
+  const tabManager = new helpers.TabManager(layout.get('right').tabs)
+
+  return layout
 }
 
 function openQuestPopup(event) {
@@ -366,27 +397,47 @@ function openQuestPopup(event) {
           attr: 'size="15" readonly',
           span: 6,
           column: 0,
+          group: 'Quest',
         },
       },
       {
-        field: 'name',
+        field: 'oid_type',
+        type: 'list',
+        options: helpers.remoteListOptions('/api/v1/oidtype/dropdown'),
+        html: {
+          label: 'Container OID',
+          attr: 'size="15" placeholder="OID Type"',
+          text: ' @oid',
+          span: 6,
+          column: 0,
+        },
+      },
+      {
+        field: 'oid',
+        type: 'text',
+        html: {
+          label: '',
+          attr: 'size="20" placeholder="Automatic"',
+          anchor: '@oid',
+        },
+      },
+      {
+        field: 'container_name',
         type: 'text',
         required: true,
         html: {
-          label: 'Quest Name',
+          label: 'Container Name',
           attr: 'style="width:100%;"',
           span: 6,
           column: 0,
         },
       },
       {
-        field: 'container',
-        type: 'list',
-        required: true,
-        options: helpers.remoteListOptions('/api/v1/container/dropdown'),
+        field: 'activity',
+        type: 'text',
         html: {
-          label: 'Asset Container',
-          attr: 'style="width:100%;" placeholder="Type to search..."',
+          label: 'Activity',
+          attr: 'style="width:100%;" placeholder="Activity.Fishing.River"',
           span: 6,
           column: 0,
         },
@@ -403,6 +454,15 @@ function openQuestPopup(event) {
         },
       },
       {
+        field: 'repeatable',
+        type: 'checkbox',
+        html: {
+          label: 'Repeatable',
+          span: 6,
+          column: 0,
+        },
+      },
+      {
         field: 'xp',
         type: 'int',
         html: {
@@ -410,6 +470,7 @@ function openQuestPopup(event) {
           attr: 'size="10" placeholder="0"',
           span: 6,
           column: 0,
+          group: 'Rewards',
         },
       },
       {
@@ -437,17 +498,8 @@ function openQuestPopup(event) {
         type: 'list',
         options: helpers.remoteListOptions('/api/v1/item/dropdown'),
         html: {
-          label: 'Item',
+          label: 'Reward Item',
           attr: 'style="width:100%;" placeholder="Type to search..."',
-          span: 6,
-          column: 0,
-        },
-      },
-      {
-        field: 'repeatable',
-        type: 'checkbox',
-        html: {
-          label: 'Repeatable',
           span: 6,
           column: 0,
         },
@@ -467,7 +519,7 @@ function openQuestPopup(event) {
   w2popup.open({
     title: isEditMode ? 'Edit Quest' : 'New Quest',
     body: '<div id="popup-form" style="width: 100%; height: 100%;"></div>',
-    width: 600, height: 500, showMax: false, resizable: false,
+    width: 600, height: 620, showMax: false, resizable: false,
   })
     .then(() => form.render('#popup-form'))
     .close(() => form.destroy())
@@ -493,24 +545,33 @@ function openQuestStepPopup(event) {
         },
       },
       {
-        field: 'name',
-        type: 'text',
-        required: true,
+        field: 'oid_type',
+        type: 'list',
+        options: helpers.remoteListOptions('/api/v1/oidtype/dropdown'),
         html: {
-          label: 'Step Name',
-          attr: 'style="width:100%;"',
+          label: 'Container OID',
+          attr: 'size="15" placeholder="OID Type"',
+          text: ' @oid',
           span: 6,
           column: 0,
         },
       },
       {
-        field: 'container',
-        type: 'list',
-        required: true,
-        options: helpers.remoteListOptions('/api/v1/container/dropdown'),
+        field: 'oid',
+        type: 'text',
         html: {
-          label: 'Asset Container',
-          attr: 'style="width:100%;" placeholder="Type to search..."',
+          label: '',
+          attr: 'size="20" placeholder="Automatic"',
+          anchor: '@oid',
+        },
+      },
+      {
+        field: 'container_name',
+        type: 'text',
+        required: true,
+        html: {
+          label: 'Container Name',
+          attr: 'style="width:100%;"',
           span: 6,
           column: 0,
         },

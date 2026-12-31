@@ -31,7 +31,9 @@ func (h *Handler) PostSiteFrameForm(w http.ResponseWriter, r *http.Request) erro
 	} else {
 		err = h.svc.UpdateSiteFrame(r.Context(), req)
 	}
-	if errors.Is(err, services.ErrSiteFrameExists) {
+	if errors.Is(err, services.ErrContainerExists) {
+		return wrap.WithHTTPStatus(err, http.StatusConflict)
+	} else if errors.Is(err, services.ErrSiteFrameExists) {
 		return wrap.WithHTTPStatus(err, http.StatusConflict)
 	} else if err != nil {
 		return err
@@ -44,7 +46,10 @@ func (h *Handler) PostSiteFrameRemove(w http.ResponseWriter, r *http.Request) er
 	if err != nil {
 		return wrap.WithHTTPStatus(err, http.StatusBadRequest)
 	}
-	if err := h.svc.DeleteSiteFrames(r.Context(), req); err != nil {
+	err = h.svc.DeleteSiteFrames(r.Context(), req)
+	if errors.Is(err, services.ErrContainerInUse) {
+		return wrap.WithHTTPStatus(err, http.StatusConflict)
+	} else if err != nil {
 		return err
 	}
 	return w2.NewSuccessResponse().Write(w, http.StatusOK)

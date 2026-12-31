@@ -43,7 +43,9 @@ func (h *Handler) PostItemForm(w http.ResponseWriter, r *http.Request) error {
 	} else {
 		err = h.svc.UpdateItem(r.Context(), req)
 	}
-	if errors.Is(err, services.ErrItemExists) {
+	if errors.Is(err, services.ErrContainerExists) {
+		return wrap.WithHTTPStatus(err, http.StatusConflict)
+	} else if errors.Is(err, services.ErrItemExists) {
 		return wrap.WithHTTPStatus(err, http.StatusConflict)
 	} else if err != nil {
 		return err
@@ -56,7 +58,10 @@ func (h *Handler) PostItemRemove(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return wrap.WithHTTPStatus(err, http.StatusBadRequest)
 	}
-	if err := h.svc.DeleteItems(r.Context(), req); err != nil {
+	err = h.svc.DeleteItems(r.Context(), req)
+	if errors.Is(err, services.ErrContainerInUse) {
+		return wrap.WithHTTPStatus(err, http.StatusConflict)
+	} else if err != nil {
 		return err
 	}
 	return w2.NewSuccessResponse().Write(w, http.StatusOK)

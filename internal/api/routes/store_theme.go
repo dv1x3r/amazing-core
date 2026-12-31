@@ -10,11 +10,7 @@ import (
 )
 
 func (h *Handler) GetStoreThemeGrid(w http.ResponseWriter, r *http.Request) error {
-	req, err := w2.ParseGetGridRequest(r.URL.Query().Get("request"))
-	if err != nil {
-		return wrap.WithHTTPStatus(err, http.StatusBadRequest)
-	}
-	res, err := h.svc.GetStoreThemeGrid(r.Context(), req)
+	res, err := h.svc.GetStoreThemeGrid(r.Context())
 	if err != nil {
 		return err
 	}

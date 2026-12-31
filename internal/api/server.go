@@ -70,7 +70,6 @@ func NewServer(logger *slog.Logger, handler *routes.Handler, store db.Store) *Se
 	v1.HandleFunc("GET /asset/assetgroup/dropdown", errorHandler(handler.GetAssetGroupDropdown))
 
 	v1.HandleFunc("GET /avatar/grid", errorHandler(handler.GetAvatarGrid))
-	v1.HandleFunc("GET /avatar/dropdown", errorHandler(handler.GetAvatarDropdown))
 	v1.HandleFunc("POST /avatar/form", errorHandler(handler.PostAvatarForm))
 	v1.HandleFunc("POST /avatar/remove", errorHandler(handler.PostAvatarRemove))
 
@@ -94,6 +93,7 @@ func NewServer(logger *slog.Logger, handler *routes.Handler, store db.Store) *Se
 	v1.HandleFunc("POST /container/asset/reorder", errorHandler(handler.PostContainerAssetReorder))
 
 	v1.HandleFunc("GET /container/{id}/package/grid", errorHandler(handler.GetContainerPackageGrid))
+	v1.HandleFunc("GET /container/package/dropdown", errorHandler(handler.GetContainerPackageDropdown))
 	v1.HandleFunc("POST /container/{id}/package/form", errorHandler(handler.PostContainerPackageForm))
 	v1.HandleFunc("POST /container/package/grid", errorHandler(handler.PostContainerPackageGrid))
 	v1.HandleFunc("POST /container/package/remove", errorHandler(handler.PostContainerPackageRemove))
@@ -115,7 +115,6 @@ func NewServer(logger *slog.Logger, handler *routes.Handler, store db.Store) *Se
 	v1.HandleFunc("POST /store/theme/remove", errorHandler(handler.PostStoreThemeRemove))
 
 	v1.HandleFunc("GET /building/grid", errorHandler(handler.GetBuildingGrid))
-	v1.HandleFunc("GET /building/dropdown", errorHandler(handler.GetBuildingDropdown))
 	v1.HandleFunc("POST /building/form", errorHandler(handler.PostBuildingForm))
 	v1.HandleFunc("POST /building/remove", errorHandler(handler.PostBuildingRemove))
 
@@ -154,36 +153,13 @@ func NewServer(logger *slog.Logger, handler *routes.Handler, store db.Store) *Se
 	v1.HandleFunc("GET /player/form", errorHandler(handler.GetPlayerForm))
 	v1.HandleFunc("POST /player/form", errorHandler(handler.PostPlayerForm))
 
-	v1.HandleFunc("GET /player/{id}/item/grid", errorHandler(handler.GetPlayerItemGrid))
-	v1.HandleFunc("POST /player/{id}/item/form", errorHandler(handler.PostPlayerItemForm))
-	v1.HandleFunc("POST /player/item/remove", errorHandler(handler.PostPlayerItemRemove))
-
-	v1.HandleFunc("GET /player/{id}/maze/grid", errorHandler(handler.GetPlayerMazeGrid))
-
 	v1.HandleFunc("GET /player/{id}/avatar/grid", errorHandler(handler.GetPlayerAvatarGrid))
-	v1.HandleFunc("GET /player/{id}/avatar/dropdown", errorHandler(handler.GetPlayerAvatarDropdown))
-	v1.HandleFunc("POST /player/{id}/avatar/form", errorHandler(handler.PostPlayerAvatarForm))
-	v1.HandleFunc("POST /player/avatar/remove", errorHandler(handler.PostPlayerAvatarRemove))
-
 	v1.HandleFunc("GET /player/{id}/outfit/grid", errorHandler(handler.GetPlayerOutfitGrid))
-	v1.HandleFunc("GET /player/{id}/outfit/dropdown", errorHandler(handler.GetPlayerOutfitDropdown))
-	v1.HandleFunc("POST /player/outfit/form", errorHandler(handler.PostPlayerOutfitForm))
-	v1.HandleFunc("POST /player/outfit/remove", errorHandler(handler.PostPlayerOutfitRemove))
-
-	v1.HandleFunc("GET /player/{id}/npc/grid", errorHandler(handler.GetPlayerNPCGrid))
-	v1.HandleFunc("POST /player/{id}/npc/form", errorHandler(handler.PostPlayerNPCForm))
-	v1.HandleFunc("POST /player/npc/remove", errorHandler(handler.PostPlayerNPCRemove))
-
+	v1.HandleFunc("GET /player/{id}/item/grid", errorHandler(handler.GetPlayerItemGrid))
+	v1.HandleFunc("GET /player/{id}/maze/grid", errorHandler(handler.GetPlayerMazeGrid))
 	v1.HandleFunc("GET /player/{id}/building/grid", errorHandler(handler.GetPlayerBuildingGrid))
-	v1.HandleFunc("POST /player/{id}/building/form", errorHandler(handler.PostPlayerBuildingForm))
-	v1.HandleFunc("POST /player/building/remove", errorHandler(handler.PostPlayerBuildingRemove))
-
+	v1.HandleFunc("GET /player/{id}/npc/grid", errorHandler(handler.GetPlayerNPCGrid))
 	v1.HandleFunc("GET /player/{id}/quest/grid", errorHandler(handler.GetPlayerQuestGrid))
-	v1.HandleFunc("POST /player/{id}/quest/form", errorHandler(handler.PostPlayerQuestForm))
-	v1.HandleFunc("POST /player/quest/remove", errorHandler(handler.PostPlayerQuestRemove))
-
-	v1.HandleFunc("GET /quest/dropdown", errorHandler(handler.GetQuestDropdown))
-	v1.HandleFunc("GET /quest/state/dropdown", errorHandler(handler.GetQuestStateDropdown))
 
 	v1.HandleFunc("GET /randname/grid", errorHandler(handler.GetRandnameGrid))
 	v1.HandleFunc("POST /randname/form", errorHandler(handler.PostRandnameForm))

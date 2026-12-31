@@ -40,7 +40,7 @@ func (h *Handler) PostNPCQuestForm(w http.ResponseWriter, r *http.Request) error
 	} else {
 		err = h.svc.UpdateQuest(r.Context(), req)
 	}
-	if errors.Is(err, services.ErrQuestExists) {
+	if errors.Is(err, services.ErrContainerExists) {
 		return wrap.WithHTTPStatus(err, http.StatusConflict)
 	} else if err != nil {
 		return err
@@ -53,7 +53,10 @@ func (h *Handler) PostNPCQuestRemove(w http.ResponseWriter, r *http.Request) err
 	if err != nil {
 		return wrap.WithHTTPStatus(err, http.StatusBadRequest)
 	}
-	if err := h.svc.DeleteQuests(r.Context(), req); err != nil {
+	err = h.svc.DeleteQuests(r.Context(), req)
+	if errors.Is(err, services.ErrContainerInUse) {
+		return wrap.WithHTTPStatus(err, http.StatusConflict)
+	} else if err != nil {
 		return err
 	}
 	return w2.NewSuccessResponse().Write(w, http.StatusOK)
@@ -68,28 +71,4 @@ func (h *Handler) PostNPCQuestReorder(w http.ResponseWriter, r *http.Request) er
 		return err
 	}
 	return w2.NewSuccessResponse().Write(w, http.StatusOK)
-}
-
-func (h *Handler) GetQuestDropdown(w http.ResponseWriter, r *http.Request) error {
-	req, err := w2.ParseGetDropdownRequest(r.URL.Query().Get("request"))
-	if err != nil {
-		return wrap.WithHTTPStatus(err, http.StatusBadRequest)
-	}
-	res, err := h.svc.GetQuestsDropdown(r.Context(), req)
-	if err != nil {
-		return err
-	}
-	return res.Write(w)
-}
-
-func (h *Handler) GetQuestStateDropdown(w http.ResponseWriter, r *http.Request) error {
-	req, err := w2.ParseGetDropdownRequest(r.URL.Query().Get("request"))
-	if err != nil {
-		return wrap.WithHTTPStatus(err, http.StatusBadRequest)
-	}
-	res, err := h.svc.GetQuestStatesDropdown(r.Context(), req)
-	if err != nil {
-		return err
-	}
-	return res.Write(w)
 }

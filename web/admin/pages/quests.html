@@ -17,10 +17,10 @@
       <b>Yard NPC</b>: the NPC from <code>Teleport_To_NPC_For_Reward</code> of the quest file,
       it stands in the home yard only during the quest.
       <br>
-      <code>Activity.*</code>: the quests of <b>Fishing</b>, do not rename them.
-      The client starts them by the name, the NPC does not offer them.
+      <b>Activity</b>: only for the quests of <b>Fishing</b>, <code>Activity.Fishing.*</code>.
+      The client starts them by it, the NPC does not offer them. Empty for the other quests.
       <br>
-      <b>XP</b>, <b>Coins</b>, <b>NPC Points</b>, <b>Item</b>: the rewards, a repeated quest gives them again.
+      <b>XP</b>, <b>Coins</b>, <b>NPC Points</b>, <b>Reward Item</b>: the rewards, a repeated quest gives them again.
       Do not use a house, it has no interior.
     </p>
   </section>
@@ -50,6 +50,10 @@
       <br>
       The egg drop game also needs a <code>Bucket</code>,
       the throwing game a <code>*_Throwing_Toss</code>, the object to throw.
+      <br>
+      The <code>SequenceMatcher</code> puzzle needs 6 pictures of the <code>Icon</code> type,
+      <code>SequenceSimon</code> needs 5.
+      <code>SequenceMatcher</code> hangs without them.
     </p>
   </section>
 

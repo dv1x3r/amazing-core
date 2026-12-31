@@ -14,11 +14,14 @@ import (
 	"github.com/huandu/go-sqlbuilder"
 )
 
-var ErrItemExists = errors.New("item with the same name or container already exists")
+var ErrItemExists = errors.New("item with the same name already exists")
 
 type Item struct {
 	ID                int              `json:"id"`
+	OID               w2.Field[string] `json:"oid"`
+	OIDType           w2.Dropdown      `json:"oid_type"`
 	Container         w2.Dropdown      `json:"container"`
+	ContainerName     w2.Field[string] `json:"container_name"`
 	Name              w2.Field[string] `json:"name"`
 	Categories        []w2.Dropdown    `json:"categories"`
 	Slots             []w2.Dropdown    `json:"slots"`
@@ -35,15 +38,19 @@ func (s *Service) GetItemGrid(ctx context.Context, req w2.GetGridRequest) (w2.Ge
 		From: "item as it",
 		Select: []string{
 			"it.id",
+			"ac.gsfoid",
+			"ot.id",
+			"ot.name",
 			"it.container_id",
-			"(ac.gsfoid || ' - ' || ac.name) as container",
+			"ac.name as container",
+			"ac.name",
 			"it.name",
 			"cat.categories",
 			"slt.slots",
 			"it.store_theme_id",
 			"stc.name as store_theme",
 			"it.interior_container_id",
-			"(iac.gsfoid || ' - ' || iac.name) as interior_container",
+			"iac.name as interior_container",
 			"it.house_item_id",
 			"hit.name as house",
 			"it.house_stage",
@@ -57,12 +64,13 @@ func (s *Service) GetItemGrid(ctx context.Context, req w2.GetGridRequest) (w2.Ge
 		},
 		OrderBy: map[string]string{
 			"id":          "it.id",
-			"container":   "ac.gsfoid",
+			"container":   "ac.name",
 			"name":        "it.name",
 			"store_theme": "stc.name",
 		},
 		Build: func(sb *sqlbuilder.SelectBuilder, _ w2db.GetGridBuildOptions) {
 			sb.Join("asset_container as ac", "ac.id = it.container_id")
+			sb.JoinWithOption(sqlbuilder.LeftJoin, "oid_type as ot", "ac.gsfoid between ot.min_oid and ot.max_oid")
 			sb.JoinWithOption(sqlbuilder.LeftJoin, `(
 					select
 						icm.item_id,
@@ -96,8 +104,12 @@ func (s *Service) GetItemGrid(ctx context.Context, req w2.GetGridRequest) (w2.Ge
 			var icon *string
 			if err := rows.Scan(
 				&record.ID,
+				&record.OID,
+				&record.OIDType.ID,
+				&record.OIDType.Text,
 				&record.Container.ID,
 				&record.Container.Text,
+				&record.ContainerName,
 				&record.Name,
 				&categories,
 				&slots,
@@ -129,6 +141,7 @@ func (s *Service) GetItemGrid(ctx context.Context, req w2.GetGridRequest) (w2.Ge
 	return res, wrap.IfErr(op, err)
 }
 
+// CreateItem creates the item together with its container.
 func (s *Service) CreateItem(ctx context.Context, req w2.SaveFormRequest[Item]) (int, error) {
 	const op = "api.Service.CreateItem"
 	tx, err := s.store.DB().BeginTx(ctx, nil)
@@ -137,10 +150,23 @@ func (s *Service) CreateItem(ctx context.Context, req w2.SaveFormRequest[Item]) 
 	}
 	defer tx.Rollback()
 
+	containerID, err := w2db.InsertContext(ctx, tx, w2db.InsertOptions{
+		Into: "asset_container",
+		Values: map[string]any{
+			"gsfoid": oidOrNext(req.Record.OID, "asset_container", req.Record.OIDType.ID),
+			"name":   req.Record.ContainerName,
+		},
+	})
+	if s.store.IsErrConstraintUnique(err) {
+		return 0, ErrContainerExists
+	} else if err != nil {
+		return 0, wrap.IfErr(op, err)
+	}
+
 	itemID, err := w2db.InsertContext(ctx, tx, w2db.InsertOptions{
 		Into: "item",
 		Values: map[string]any{
-			"container_id":          req.Record.Container.ID,
+			"container_id":          containerID,
 			"name":                  req.Record.Name,
 			"store_theme_id":        req.Record.StoreTheme.ID,
 			"interior_container_id": req.Record.InteriorContainer.ID,
@@ -173,9 +199,24 @@ func (s *Service) UpdateItem(ctx context.Context, req w2.SaveFormRequest[Item]) 
 	defer tx.Rollback()
 
 	_, err = w2db.UpdateContext(ctx, tx, w2db.UpdateOptions{
+		Update: "asset_container",
+		Values: map[string]any{
+			"gsfoid": oidOrNext(req.Record.OID, "asset_container", req.Record.OIDType.ID),
+			"name":   req.Record.ContainerName,
+		},
+		Where: map[string]any{
+			"id": req.Record.Container.ID.V,
+		},
+	})
+	if s.store.IsErrConstraintUnique(err) {
+		return ErrContainerExists
+	} else if err != nil {
+		return wrap.IfErr(op, err)
+	}
+
+	_, err = w2db.UpdateContext(ctx, tx, w2db.UpdateOptions{
 		Update: "item",
 		Values: map[string]any{
-			"container_id":          req.Record.Container.ID,
 			"name":                  req.Record.Name,
 			"store_theme_id":        req.Record.StoreTheme.ID,
 			"interior_container_id": req.Record.InteriorContainer.ID,
@@ -199,11 +240,40 @@ func (s *Service) UpdateItem(ctx context.Context, req w2.SaveFormRequest[Item]) 
 	return wrap.IfErr(op, tx.Commit())
 }
 
+// DeleteItems deletes the items together with their containers, a house together with its upgrades.
 func (s *Service) DeleteItems(ctx context.Context, req w2.RemoveGridRequest) error {
 	const op = "api.Service.DeleteItems"
-	_, err := w2db.RemoveGridContext(ctx, s.store.DB(), req, w2db.RemoveGridOptions{
-		From:    "item",
-		IDField: "id",
-	})
-	return wrap.IfErr(op, err)
+	tx, err := s.store.DB().BeginTx(ctx, nil)
+	if err != nil {
+		return wrap.IfErr(op, err)
+	}
+	defer tx.Rollback()
+
+	for _, id := range req.ID {
+		containerIDs, err := w2db.SelectContext(ctx, tx, w2db.SelectOptions[int]{
+			Query: "select container_id from item where id = ? or house_item_id = ?;",
+			Args:  []any{id, id},
+			Scan: func(rows *sql.Rows, containerID *int) error {
+				return rows.Scan(containerID)
+			},
+		})
+		if err != nil {
+			return wrap.IfErr(op, err)
+		}
+
+		if _, err := tx.ExecContext(ctx, "delete from item where id = ?;", id); err != nil {
+			return wrap.IfErr(op, err)
+		}
+
+		for _, containerID := range containerIDs {
+			_, err := tx.ExecContext(ctx, "delete from asset_container where id = ?;", containerID)
+			if s.store.IsErrConstraintTrigger(err) {
+				return ErrContainerInUse
+			} else if err != nil {
+				return wrap.IfErr(op, err)
+			}
+		}
+	}
+
+	return wrap.IfErr(op, tx.Commit())
 }

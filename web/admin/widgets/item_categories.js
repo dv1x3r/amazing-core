@@ -20,49 +20,17 @@ export function createItemCategoryLayout() {
       toolbarEdit: true,
       toolbarDelete: true,
       toolbarSave: false,
-      toolbarSearch: true,
+      toolbarSearch: false,
       toolbarReload: true,
       searchSave: false,
+      lineNumbers: true,
     },
     columns: [
       {
-        field: 'id',
-        text: 'ID',
-        size: '60px',
-        hidden: true,
-        sortable: true,
-        searchable: 'int',
-      },
-      {
-        field: 'oid',
-        text: 'Category OID',
-        render: 'text',
-        size: '135px',
-        hidden: true,
-        sortable: true,
-        searchable: 'text',
-      },
-      {
-        field: 'oid_str',
-        text: 'OID Details',
-        size: '135px',
-        render: 'text',
-        hidden: true,
-      },
-      {
         field: 'name',
         text: 'Category Name',
-        size: '200px',
+        size: '220px',
         render: 'text',
-        sortable: true,
-        searchable: 'text',
-      },
-      {
-        field: 'parent',
-        text: 'Parent Category',
-        size: '200px',
-        render: 'dropdown',
-        sortable: true,
       },
       {
         field: 'is_public',
@@ -70,32 +38,76 @@ export function createItemCategoryLayout() {
         size: '70px',
         render: 'toggle',
       },
-    ],
-    defaultOperator: {
-      'text': 'contains',
-    },
-    sortData: [
-      { field: 'name', direction: 'asc' },
+      {
+        field: 'id',
+        text: 'ID',
+        size: '60px',
+        hidden: true,
+      },
     ],
     onAdd: function(event) { openItemCategoryPopup(event) },
     onEdit: function(event) { openItemCategoryPopup(event) },
     onDblClick: function(event) { openItemCategoryPopup(event) },
+    onLoad: async function(event) {
+      const grid = event.owner
+      const data = event.detail.data
+      if (data?.status != 'success') return
+      const categories = data.records
+      categories.forEach(x => {
+        x.recid = x.id
+        x.w2ui = { children: categories.filter(y => y.parent.id == x.id) }
+      })
+      data.records = categories.filter(x => x.parent.id == null)
+      data.total = data.records.length
+      await event.complete
+      // expand adds the children to grid.records, so the loop reaches them too
+      for (const record of grid.records) {
+        grid.expand(record.recid, true)
+      }
+      grid.refresh()
+    },
+    onCollapse: function(event) { event.preventDefault() },
   })
 
-  return new w2layout({
-    name: 'itemCategoryLayout',
+  const helpLayout = new w2layout({
+    name: 'itemCategoryHelpLayout',
     panels: [
-      { type: 'left', html: grid, resizable: true, size: -420 },
       { type: 'main' },
     ],
     onRender: async function(event) {
       await event.complete
       event.owner.load('main', '/admin/pages/item_categories.html')
     },
+  })
+
+  const layout = new w2layout({
+    name: 'itemCategoryLayout',
+    padding: 5,
+    panels: [
+      { type: 'left', size: '50%', resizable: true, html: grid },
+      {
+        type: 'main',
+        tabs: {
+          tabs: [
+            { id: 'help', text: 'Information', component: helpLayout },
+          ],
+          onClick: event => tabManager.OnClick(event),
+        },
+      },
+    ],
+    onRender: async function(event) {
+      await event.complete
+      event.owner.get('main').tabs.click('help')
+    },
     onDestroy: function() {
       grid.destroy()
+      helpLayout.destroy()
     },
   })
+
+  const tabManager = new helpers.TabManager(layout.get('main').tabs)
+
+  return layout
 }
 
 function openItemCategoryPopup(event) {

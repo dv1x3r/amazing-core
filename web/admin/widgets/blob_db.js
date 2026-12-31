@@ -3,7 +3,7 @@ import { w2form, w2grid, w2layout, w2popup } from '/lib/w2ui.es6.min.js'
 export function createBlobLayout() {
   const grid = new w2grid({
     name: 'blobGrid',
-    header: '<i class="fa fa-file"></i> Asset Files (blob.db)',
+    header: '<i class="fa fa-file"></i> Asset Files',
     url: {
       get: '/api/v1/blob/grid',
       remove: '/api/v1/blob/remove',
@@ -22,6 +22,7 @@ export function createBlobLayout() {
       toolbarSearch: true,
       toolbarReload: true,
       searchSave: false,
+      lineNumbers: true,
     },
     toolbar: {
       items: [
@@ -58,7 +59,7 @@ export function createBlobLayout() {
       {
         field: 'cdnid',
         text: 'CDN ID',
-        size: '200px',
+        size: '190px',
         render: 'text',
         sortable: true,
         searchable: 'text',
@@ -67,7 +68,7 @@ export function createBlobLayout() {
       {
         field: 'hash',
         text: 'File Hash',
-        size: '350px',
+        size: '330px',
         render: 'text',
         searchable: 'text',
         clipboardCopy: true,

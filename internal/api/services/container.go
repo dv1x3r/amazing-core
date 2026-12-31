@@ -44,11 +44,11 @@ type ContainerAsset struct {
 }
 
 type ContainerPackage struct {
-	ID           int         `json:"id"`
-	Position     int         `json:"position"`
-	PkgContainer w2.Dropdown `json:"pkg_container"`
-	Assets       int         `json:"assets"`
-	Packages     int         `json:"packages"`
+	ID       int         `json:"id"`
+	Position int         `json:"position"`
+	Package  w2.Dropdown `json:"package"`
+	Assets   int         `json:"assets"`
+	Packages int         `json:"packages"`
 }
 
 func (s *Service) GetContainerGrid(ctx context.Context, req w2.GetGridRequest) (w2.GetGridResponse[Container], error) {
@@ -77,7 +77,6 @@ func (s *Service) GetContainerGrid(ctx context.Context, req w2.GetGridRequest) (
 			"id":       "c.id",
 			"oid":      "c.gsfoid",
 			"oid_type": "ot.name",
-			"oid_str":  "c.gsfoid",
 			"name":     "c.name",
 			"ptag":     "c.ptag",
 			"assets":   "a.assets",
@@ -135,9 +134,9 @@ func (s *Service) GetContainerAssetGrid(ctx context.Context, req w2.GetGridReque
 			"ca.osx_asset_id",
 			"ca.unity3_asset_id",
 			"ca.res_name",
-			"iif(a.id is null, null, concat_ws(' - ', coalesce(at.name, '[NO TYPE]'), a.gsfoid, coalesce(a.res_name, '[NULL]'), a.bundle_version)) as windows",
-			"iif(ax.id is null, null, concat_ws(' - ', coalesce(axt.name, '[NO TYPE]'), ax.gsfoid, coalesce(ax.res_name, '[NULL]'), ax.bundle_version)) as osx",
-			"iif(au.id is null, null, concat_ws(' - ', coalesce(aut.name, '[NO TYPE]'), au.gsfoid, coalesce(au.res_name, '[NULL]'), au.bundle_version)) as unity3",
+			"iif(a.id is null, null, concat_ws(' · ', coalesce(a.res_name, '[NULL]'), coalesce(at.name, '[NO TYPE]'), a.bundle_version, a.gsfoid)) as windows",
+			"iif(ax.id is null, null, concat_ws(' · ', coalesce(ax.res_name, '[NULL]'), coalesce(axt.name, '[NO TYPE]'), ax.bundle_version, ax.gsfoid)) as osx",
+			"iif(au.id is null, null, concat_ws(' · ', coalesce(au.res_name, '[NULL]'), coalesce(aut.name, '[NO TYPE]'), au.bundle_version, au.gsfoid)) as unity3",
 		},
 		Build: func(sb *sqlbuilder.SelectBuilder, opts w2db.GetGridBuildOptions) {
 			sb.JoinWithOption(sqlbuilder.LeftJoin, "asset as a", "a.id = ca.win_asset_id")
@@ -176,7 +175,7 @@ func (s *Service) GetContainerPackageGrid(ctx context.Context, req w2.GetGridReq
 			"cp.id",
 			"cp.position",
 			"cp.pkg_container_id",
-			"concat(pc.gsfoid, ' - ', pc.name, ' (' || pc.ptag || ')') as package",
+			"concat(pc.name, ' (' || nullif(pc.ptag, '') || ')') as package",
 		},
 		Build: func(sb *sqlbuilder.SelectBuilder, opts w2db.GetGridBuildOptions) {
 			sb.Join("asset_container as pc", "pc.id = cp.pkg_container_id")
@@ -189,8 +188,8 @@ func (s *Service) GetContainerPackageGrid(ctx context.Context, req w2.GetGridReq
 			return rows.Scan(
 				&record.ID,
 				&record.Position,
-				&record.PkgContainer.ID,
-				&record.PkgContainer.Text,
+				&record.Package.ID,
+				&record.Package.Text,
 			)
 		},
 	})
@@ -287,7 +286,7 @@ func (s *Service) AddContainerPackage(ctx context.Context, req w2.SaveFormReques
 		Into: "asset_container_package",
 		Values: map[string]any{
 			"container_id":     containerID,
-			"pkg_container_id": req.Record.PkgContainer.ID,
+			"pkg_container_id": req.Record.Package.ID,
 			"position":         sqlbuilder.Buildf("(select coalesce(max(position) + 1, 1) from asset_container_package where container_id = %v)", containerID),
 		},
 	})
@@ -320,7 +319,7 @@ func (s *Service) UpdateContainerPackages(ctx context.Context, req w2.SaveGridRe
 			return w2db.UpdateOptions{
 				Update: "asset_container_package",
 				Values: map[string]any{
-					"pkg_container_id": change.PkgContainer.ID,
+					"pkg_container_id": change.Package.ID,
 				},
 				Where: map[string]any{
 					"id": change.ID,

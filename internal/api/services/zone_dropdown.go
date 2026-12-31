@@ -15,8 +15,8 @@ func (s *Service) GetZonesDropdown(ctx context.Context, req w2.GetDropdownReques
 	res, err := w2db.GetDropdownContext(ctx, s.store.DB(), req, w2db.GetDropdownOptions{
 		From:         "zone as z",
 		IDField:      "z.id",
-		TextField:    "(ac.gsfoid || ' - ' || ac.name)",
-		OrderByField: "ac.gsfoid",
+		TextField:    "ac.name",
+		OrderByField: "ac.name",
 		Build: func(sb *sqlbuilder.SelectBuilder) {
 			sb.Join("asset_container as ac", "ac.id = z.container_id")
 		},

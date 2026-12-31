@@ -28,36 +28,27 @@ type StoreTheme struct {
 	Items     int           `json:"items"`
 }
 
-func (s *Service) GetStoreThemeGrid(ctx context.Context, req w2.GetGridRequest) (w2.GetGridResponse[StoreTheme], error) {
+// GetStoreThemeGrid returns all themes without paging, the page builds a tree of them.
+func (s *Service) GetStoreThemeGrid(ctx context.Context) (w2.GetGridResponse[StoreTheme], error) {
 	const op = "api.Service.GetStoreThemeGrid"
-	res, err := w2db.GetGridContext(ctx, s.store.DB(), req, w2db.GetGridOptions[StoreTheme]{
-		From: "store_theme as st",
-		Select: []string{
-			"st.id",
-			"icon.cdnid",
-			"st.container_id",
-			"(ac.gsfoid || ' - ' || ac.name) as container",
-			"st.parent_id",
-			"pac.name as parent_name",
-			"st.ordinal",
-			"(select count(*) from item as it where it.store_theme_id = st.id) as items",
-		},
-		Where: map[string]string{
-			"id":        "st.id",
-			"container": "ac.gsfoid || ' - ' || ac.name",
-		},
-		OrderBy: map[string]string{
-			"id":        "st.id",
-			"container": "ac.name",
-			"parent":    "pac.name",
-			"ordinal":   "st.ordinal",
-		},
-		Build: func(sb *sqlbuilder.SelectBuilder, _ w2db.GetGridBuildOptions) {
-			sb.Join("asset_container as ac", "ac.id = st.container_id")
-			sb.JoinWithOption(sqlbuilder.LeftJoin, "store_theme as p", "p.id = st.parent_id")
-			sb.JoinWithOption(sqlbuilder.LeftJoin, "asset_container as pac", "pac.id = p.container_id")
-			sb.JoinWithOption(sqlbuilder.LeftJoin, containerIconJoin, "icon.container_id = st.container_id and icon.rn = 1")
-		},
+	records, err := w2db.SelectContext(ctx, s.store.DB(), w2db.SelectOptions[StoreTheme]{
+		Query: `
+			select
+				st.id,
+				icon.cdnid,
+				st.container_id,
+				ac.name,
+				st.parent_id,
+				pac.name,
+				st.ordinal,
+				(select count(*) from item as it where it.store_theme_id = st.id)
+			from store_theme as st
+			join asset_container as ac on ac.id = st.container_id
+			left join store_theme as p on p.id = st.parent_id
+			left join asset_container as pac on pac.id = p.container_id
+			left join ` + containerIconJoin + ` on icon.container_id = st.container_id and icon.rn = 1
+			order by st.ordinal, ac.name;
+		`,
 		Scan: func(rows *sql.Rows, record *StoreTheme) error {
 			var icon *string
 			if err := rows.Scan(
@@ -76,7 +67,7 @@ func (s *Service) GetStoreThemeGrid(ctx context.Context, req w2.GetGridRequest) 
 			return nil
 		},
 	})
-	return res, wrap.IfErr(op, err)
+	return w2.NewGetGridResponse(records, len(records)), wrap.IfErr(op, err)
 }
 
 func (s *Service) GetStoreThemesDropdown(ctx context.Context, req w2.GetDropdownRequest) (w2.GetDropdownResponse[w2.Dropdown], error) {

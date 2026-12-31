@@ -1,14 +1,14 @@
 import { w2layout, w2sidebar, w2toolbar } from '/lib/w2ui.es6.min.js'
 import * as helpers from '/lib/w2ui.helpers.js'
-import * as widgets from '/lib/w2ui.widgets.js'
 
 helpers.w2init()
 helpers.w2initLocale()
 
-const dashboardSidebar = new w2sidebar({
+export const dashboardSidebar = new w2sidebar({
   name: 'dashboardSidebar',
+  flatButton: true,
   topHTML: `
-    <div style="margin: 3px 5px;">
+    <div id="sidebar-top" style="margin: 3px 5px;">
       <div style="margin: 10px 5px;">
         <div style="margin-bottom: 10px; font-size: 16px;">
           Amazing Core Dashboard
@@ -30,11 +30,13 @@ const dashboardSidebar = new w2sidebar({
       text: 'Welcome',
       icon: 'fa fa-house',
       selected: true,
-      onClick: async function() {
-        if (dashboardLayout.get('main').html.destroy) {
-          dashboardLayout.get('main').html.destroy()
-        }
-        dashboardLayout.load('main', '/admin/pages/welcome.html')
+      onClick: function() {
+        tabManager.OpenTab({
+          id: 'welcome',
+          name: 'Welcome',
+          closable: false,
+          createWidget: createWelcomeLayout,
+        })
       },
     },
     {
@@ -42,6 +44,10 @@ const dashboardSidebar = new w2sidebar({
       text: 'Assets',
       group: true,
       expanded: true,
+      groupShowHide: false,
+      onCollapse(event) {
+        event.preventDefault()
+      },
       nodes: [
         {
           id: 'assets',
@@ -49,7 +55,24 @@ const dashboardSidebar = new w2sidebar({
           icon: 'fa-brands fa-unity',
           onClick: async function() {
             const module = await import('./widgets/assets.js')
-            setDashboardWidget(module.createAssetGrid)
+            tabManager.OpenTab({
+              id: 'assets',
+              name: 'Assets',
+              createWidget: module.createAssetGrid,
+            })
+          },
+        },
+        {
+          id: 'asset-files',
+          text: 'Asset Files',
+          icon: 'fa fa-file',
+          onClick: async function() {
+            const module = await import('./widgets/blob_db.js')
+            tabManager.OpenTab({
+              id: 'asset-files',
+              name: 'Asset Files',
+              createWidget: module.createBlobLayout,
+            })
           },
         },
         {
@@ -58,25 +81,36 @@ const dashboardSidebar = new w2sidebar({
           icon: 'fa fa-folder-open',
           onClick: async function() {
             const module = await import('./widgets/containers.js')
-            setDashboardWidget(module.createContainerLayout)
+            tabManager.OpenTab({
+              id: 'asset-containers',
+              name: 'Asset Containers',
+              createWidget: module.createContainerLayout,
+            })
           },
         },
-        {
-          id: 'asset-files',
-          text: 'Asset Files (blob.db)',
-          icon: 'fa fa-file',
-          onClick: async function() {
-            const module = await import('./widgets/blob_db.js')
-            setDashboardWidget(module.createBlobLayout)
-          },
-        },
+      ],
+    },
+    {
+      id: 'site-frame-group',
+      text: 'Site Frame',
+      group: true,
+      expanded: true,
+      groupShowHide: false,
+      onCollapse(event) {
+        event.preventDefault()
+      },
+      nodes: [
         {
           id: 'site-frame',
           text: 'Site Frame',
           icon: 'fa fa-layer-group',
           onClick: async function() {
             const module = await import('./widgets/site_frame.js')
-            setDashboardWidget(module.createSiteFrameLayout)
+            tabManager.OpenTab({
+              id: 'site-frame',
+              name: 'Site Frame',
+              createWidget: module.createSiteFrameLayout,
+            })
           },
         },
       ],
@@ -86,6 +120,10 @@ const dashboardSidebar = new w2sidebar({
       text: 'World',
       group: true,
       expanded: true,
+      groupShowHide: false,
+      onCollapse(event) {
+        event.preventDefault()
+      },
       nodes: [
         {
           id: 'zones',
@@ -93,7 +131,11 @@ const dashboardSidebar = new w2sidebar({
           icon: 'fa fa-location-dot',
           onClick: async function() {
             const module = await import('./widgets/zones.js')
-            setDashboardWidget(module.createZoneLayout)
+            tabManager.OpenTab({
+              id: 'zones',
+              name: 'Zones',
+              createWidget: module.createZoneLayout,
+            })
           },
         },
         {
@@ -102,7 +144,11 @@ const dashboardSidebar = new w2sidebar({
           icon: 'fa fa-building',
           onClick: async function() {
             const module = await import('./widgets/buildings.js')
-            setDashboardWidget(module.createBuildingLayout)
+            tabManager.OpenTab({
+              id: 'buildings',
+              name: 'Buildings',
+              createWidget: module.createBuildingLayout,
+            })
           },
         },
         {
@@ -111,7 +157,11 @@ const dashboardSidebar = new w2sidebar({
           icon: 'fa fa-user-tie',
           onClick: async function() {
             const module = await import('./widgets/npcs.js')
-            setDashboardWidget(module.createNPCLayout)
+            tabManager.OpenTab({
+              id: 'npcs',
+              name: 'NPCs',
+              createWidget: module.createNPCLayout,
+            })
           },
         },
         {
@@ -120,7 +170,11 @@ const dashboardSidebar = new w2sidebar({
           icon: 'fa fa-scroll',
           onClick: async function() {
             const module = await import('./widgets/quests.js')
-            setDashboardWidget(module.createQuestLayout)
+            tabManager.OpenTab({
+              id: 'quests',
+              name: 'Quests',
+              createWidget: module.createQuestLayout,
+            })
           },
         },
       ],
@@ -130,6 +184,10 @@ const dashboardSidebar = new w2sidebar({
       text: 'Activities',
       group: true,
       expanded: true,
+      groupShowHide: false,
+      onCollapse(event) {
+        event.preventDefault()
+      },
       nodes: [
         {
           id: 'wheel-prizes',
@@ -137,7 +195,11 @@ const dashboardSidebar = new w2sidebar({
           icon: 'fa fa-gift',
           onClick: async function() {
             const module = await import('./widgets/wheel_prizes.js')
-            setDashboardWidget(module.createWheelPrizeLayout)
+            tabManager.OpenTab({
+              id: 'wheel-prizes',
+              name: 'Wheel Prizes',
+              createWidget: module.createWheelPrizeLayout,
+            })
           },
         },
         {
@@ -146,7 +208,11 @@ const dashboardSidebar = new w2sidebar({
           icon: 'fa fa-fish',
           onClick: async function() {
             const module = await import('./widgets/fishing.js')
-            setDashboardWidget(module.createFishLayout)
+            tabManager.OpenTab({
+              id: 'fishing',
+              name: 'Fishing',
+              createWidget: module.createFishLayout,
+            })
           },
         },
       ],
@@ -156,6 +222,10 @@ const dashboardSidebar = new w2sidebar({
       text: 'Items',
       group: true,
       expanded: true,
+      groupShowHide: false,
+      onCollapse(event) {
+        event.preventDefault()
+      },
       nodes: [
         {
           id: 'items',
@@ -163,7 +233,11 @@ const dashboardSidebar = new w2sidebar({
           icon: 'fa fa-football',
           onClick: async function() {
             const module = await import('./widgets/items.js')
-            setDashboardWidget(module.createItemLayout)
+            tabManager.OpenTab({
+              id: 'items',
+              name: 'Items',
+              createWidget: module.createItemLayout,
+            })
           },
         },
         {
@@ -172,7 +246,11 @@ const dashboardSidebar = new w2sidebar({
           icon: 'fa fa-tags',
           onClick: async function() {
             const module = await import('./widgets/item_categories.js')
-            setDashboardWidget(module.createItemCategoryLayout)
+            tabManager.OpenTab({
+              id: 'item-categories',
+              name: 'Item Categories',
+              createWidget: module.createItemCategoryLayout,
+            })
           },
         },
         {
@@ -181,7 +259,11 @@ const dashboardSidebar = new w2sidebar({
           icon: 'fa fa-store',
           onClick: async function() {
             const module = await import('./widgets/store_themes.js')
-            setDashboardWidget(module.createStoreThemeLayout)
+            tabManager.OpenTab({
+              id: 'store-themes',
+              name: 'Store Themes',
+              createWidget: module.createStoreThemeLayout,
+            })
           },
         },
       ],
@@ -191,6 +273,10 @@ const dashboardSidebar = new w2sidebar({
       text: 'Players',
       group: true,
       expanded: true,
+      groupShowHide: false,
+      onCollapse(event) {
+        event.preventDefault()
+      },
       nodes: [
         {
           id: 'players',
@@ -198,7 +284,11 @@ const dashboardSidebar = new w2sidebar({
           icon: 'fa fa-users',
           onClick: async function() {
             const module = await import('./widgets/players.js')
-            setDashboardWidget(module.createPlayerLayout)
+            tabManager.OpenTab({
+              id: 'players',
+              name: 'Players',
+              createWidget: module.createPlayerLayout,
+            })
           },
         },
         {
@@ -207,7 +297,11 @@ const dashboardSidebar = new w2sidebar({
           icon: 'fa fa-user-astronaut',
           onClick: async function() {
             const module = await import('./widgets/avatars.js')
-            setDashboardWidget(module.createAvatarLayout)
+            tabManager.OpenTab({
+              id: 'avatars',
+              name: 'Avatars',
+              createWidget: module.createAvatarLayout,
+            })
           },
         },
         {
@@ -216,7 +310,11 @@ const dashboardSidebar = new w2sidebar({
           icon: 'fa fa-dice',
           onClick: async function() {
             const module = await import('./widgets/random_names.js')
-            setDashboardWidget(module.createRandomNameLayout)
+            tabManager.OpenTab({
+              id: 'random-names',
+              name: 'Random Names',
+              createWidget: module.createRandomNameLayout,
+            })
           },
         },
       ],
@@ -226,6 +324,10 @@ const dashboardSidebar = new w2sidebar({
       text: 'Tools',
       group: true,
       expanded: true,
+      groupShowHide: false,
+      onCollapse(event) {
+        event.preventDefault()
+      },
       nodes: [
         {
           id: 'log-watcher',
@@ -233,7 +335,11 @@ const dashboardSidebar = new w2sidebar({
           icon: 'fa fa-terminal',
           onClick: async function() {
             const module = await import('./widgets/log_watcher.js')
-            setDashboardWidget(module.createLogWatcherGrid)
+            tabManager.OpenTab({
+              id: 'log-watcher',
+              name: 'Log Watcher',
+              createWidget: module.createLogWatcherGrid,
+            })
           },
         },
         {
@@ -244,8 +350,11 @@ const dashboardSidebar = new w2sidebar({
           hidden: true,
           onClick: async function() {
             const module = await import('/lib/w2ui.widgets.js')
-            const createWidget = () => module.createSqlExplorerLayout({ url: '/api/v1/sql' })
-            setDashboardWidget(createWidget)
+            tabManager.OpenTab({
+              id: 'sql-explorer',
+              name: 'SQL Explorer',
+              createWidget: () => module.createSqlExplorerLayout({ url: '/api/v1/sql' }),
+            })
           },
           nodes: await (async () => {
             const res = await fetch('/queries/')
@@ -259,8 +368,11 @@ const dashboardSidebar = new w2sidebar({
                 const res = await fetch(`/queries/${filename}`)
                 const initialQuery = await res.text()
                 const module = await import('/lib/w2ui.widgets.js')
-                const createWidget = () => module.createSqlExplorerLayout({ url: '/api/v1/sql', initialQuery })
-                setDashboardWidget(createWidget)
+                tabManager.OpenTab({
+                  id: `query-${filename}`,
+                  name: filename,
+                  createWidget: () => module.createSqlExplorerLayout({ url: '/api/v1/sql', initialQuery }),
+                })
               },
             }))
           })(),
@@ -335,6 +447,15 @@ const dashboardSidebar = new w2sidebar({
     const el = document.getElementById('dashboard-sidebar-search')
     el.addEventListener('keyup', e => search(e.target.value))
   },
+  onFlat: async function(event) {
+    await event.complete
+    const search = document.getElementById('dashboard-sidebar-search')
+    search.value = ''
+    search.dispatchEvent(new Event('keyup'))
+    dashboardLayout.set('left', { size: event.owner.flat ? 50 : 250 })
+    // w2ui clears the selection
+    event.owner.select(dashboardLayout.get('main').tabs.active)
+  },
 })
 
 const dashboardLayout = new w2layout({
@@ -342,18 +463,36 @@ const dashboardLayout = new w2layout({
   box: '#dashboard-layout',
   panels: [
     { type: 'left', size: 250, html: dashboardSidebar },
-    { type: 'main', style: 'border-left: 1px solid #e0e0e0;' },
+    {
+      type: 'main',
+      style: 'border-left: 1px solid #e0e0e0;',
+      tabs: {
+        reorder: true,
+        onClick: event => {
+          tabManager.OnClick(event)
+          dashboardSidebar.unselect()
+          dashboardSidebar.select(event.target)
+        },
+        onClose: event => tabManager.OnClose(event),
+      },
+    },
   ],
-  onRender: async function(event) {
-    await event.complete
-    event.owner.load('main', '/admin/pages/welcome.html')
-  },
 })
 
-function setDashboardWidget(createWidget) {
-  if (dashboardLayout.get('main').html.destroy) {
-    dashboardLayout.get('main').html.destroy()
-  }
-  dashboardLayout.html('main', createWidget())
+export const tabManager = new helpers.TabManager(dashboardLayout.get('main').tabs)
+
+dashboardSidebar.click('welcome')
+
+function createWelcomeLayout() {
+  return new w2layout({
+    name: 'welcomeLayout',
+    panels: [
+      { type: 'main' },
+    ],
+    onRender: async function(event) {
+      await event.complete
+      event.owner.load('main', '/admin/pages/welcome.html')
+    },
+  })
 }
 

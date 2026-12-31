@@ -1,4 +1,5 @@
 import { w2form, w2grid, w2layout, w2popup } from '/lib/w2ui.es6.min.js'
+import * as helpers from '/lib/w2ui.helpers.js'
 
 export function createRandomNameLayout() {
   const grid = new w2grid({
@@ -22,6 +23,7 @@ export function createRandomNameLayout() {
       toolbarSearch: true,
       toolbarReload: true,
       searchSave: false,
+      lineNumbers: true,
     },
     columns: [
       {
@@ -35,17 +37,19 @@ export function createRandomNameLayout() {
       {
         field: 'part_type',
         text: 'Part Type',
-        size: '250px',
+        size: '120px',
         render: 'text',
         sortable: true,
+        searchAll: true,
         searchable: 'text',
       },
       {
         field: 'name',
         text: 'Name',
-        size: '250px',
+        size: '200px',
         render: 'text',
         sortable: true,
+        searchAll: true,
         searchable: 'text',
       },
     ],
@@ -59,22 +63,48 @@ export function createRandomNameLayout() {
     onAdd: function(event) { openRandomNamePopup(event) },
     onEdit: function(event) { openRandomNamePopup(event) },
     onDblClick: function(event) { openRandomNamePopup(event) },
+    onSearch: function(event) { helpers.searchAllFilter(event) },
   })
 
-  return new w2layout({
-    name: 'randomNameLayout',
+  const helpLayout = new w2layout({
+    name: 'randomNameHelpLayout',
     panels: [
-      { type: 'left', html: grid, resizable: true, size: -420 },
       { type: 'main' },
     ],
     onRender: async function(event) {
       await event.complete
       event.owner.load('main', '/admin/pages/random_names.html')
     },
+  })
+
+  const layout = new w2layout({
+    name: 'randomNameLayout',
+    padding: 5,
+    panels: [
+      { type: 'left', size: '50%', resizable: true, html: grid },
+      {
+        type: 'main',
+        tabs: {
+          tabs: [
+            { id: 'help', text: 'Information', component: helpLayout },
+          ],
+          onClick: event => tabManager.OnClick(event),
+        },
+      },
+    ],
+    onRender: async function(event) {
+      await event.complete
+      event.owner.get('main').tabs.click('help')
+    },
     onDestroy: function() {
       grid.destroy()
+      helpLayout.destroy()
     },
   })
+
+  const tabManager = new helpers.TabManager(layout.get('main').tabs)
+
+  return layout
 }
 
 function openRandomNamePopup(event) {

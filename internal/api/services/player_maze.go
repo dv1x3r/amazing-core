@@ -13,12 +13,12 @@ import (
 )
 
 type PlayerMaze struct {
-	ID       int              `json:"id"`
-	OID      w2.Field[string] `json:"oid"`
-	OIDStr   string           `json:"oid_str"`
-	House    string           `json:"house"`
-	Interior string           `json:"interior"`
-	Items    int              `json:"items"`
+	ID       int    `json:"id"`
+	OID      string `json:"oid"`
+	OIDStr   string `json:"oid_str"`
+	House    string `json:"house"`
+	Interior string `json:"interior"`
+	Items    int    `json:"items"`
 }
 
 func (s *Service) GetPlayerMazeGrid(ctx context.Context, req w2.GetGridRequest, playerID int) (w2.GetGridResponse[PlayerMaze], error) {
@@ -28,8 +28,8 @@ func (s *Service) GetPlayerMazeGrid(ctx context.Context, req w2.GetGridRequest, 
 		Select: []string{
 			"pm.id",
 			"pm.gsfoid",
-			"coalesce(hpi.gsfoid || ' - ' || hit.name, 'Yard') as house",
-			"coalesce(ac.gsfoid || ' - ' || ac.name, '') as interior",
+			"coalesce(hit.name, 'Yard') as house",
+			"coalesce(ac.name, '') as interior",
 			"(select count(*) from player_item as x where x.player_maze_id = pm.id) as items",
 		},
 		Build: func(sb *sqlbuilder.SelectBuilder, opts w2db.GetGridBuildOptions) {
@@ -51,7 +51,7 @@ func (s *Service) GetPlayerMazeGrid(ctx context.Context, req w2.GetGridRequest, 
 			); err != nil {
 				return err
 			}
-			record.OIDStr = types.OIDFromString(record.OID.V).String()
+			record.OIDStr = types.OIDFromString(record.OID).String()
 			return nil
 		},
 	})

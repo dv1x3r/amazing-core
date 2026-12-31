@@ -14,7 +14,7 @@ import (
 
 var ErrMazeItemNotFound = errors.New("maze item not found")
 
-// houseMazeName is the name of a house interior, the client does not read it:
+// houseMazeName is the name of a house interior, the client only compares it with the ptag of the asset packages:
 // LoadMazeScene renames the entered interior to maze.interior.home, ZoneManager.AddMazes appends the OID.
 const houseMazeName = "maze.house"
 

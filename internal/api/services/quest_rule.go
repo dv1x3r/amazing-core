@@ -27,7 +27,7 @@ func (s *Service) GetQuestRuleGrid(ctx context.Context, req w2.GetGridRequest, q
 		Select: []string{
 			"qr.id",
 			"qr.item_container_id",
-			"(ac.gsfoid || ' - ' || ac.name) as item",
+			"ac.name as item",
 			"qr.amount",
 		},
 		Build: func(sb *sqlbuilder.SelectBuilder, opts w2db.GetGridBuildOptions) {

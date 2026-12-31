@@ -1,5 +1,6 @@
 import { w2form, w2grid, w2layout, w2popup } from '/lib/w2ui.es6.min.js'
 import * as helpers from '/lib/w2ui.helpers.js'
+import { createContainerAssetGrid } from './containers.js'
 
 export function createNPCLayout() {
   const grid = new w2grid({
@@ -23,8 +24,15 @@ export function createNPCLayout() {
       toolbarSearch: true,
       toolbarReload: true,
       searchSave: false,
+      lineNumbers: true,
     },
     columns: [
+      {
+        field: 'icon',
+        text: x => x.field ? '' : 'Icon',
+        size: '40px',
+        render: 'icon-sm',
+      },
       {
         field: 'id',
         text: 'ID',
@@ -34,10 +42,13 @@ export function createNPCLayout() {
         searchable: 'int',
       },
       {
-        field: 'icon',
-        text: x => x.field ? '' : 'Icon',
-        size: '40px',
-        render: 'icon-sm',
+        field: 'container',
+        text: 'Asset Container',
+        size: '220px',
+        render: 'dropdown',
+        sortable: true,
+        searchAll: true,
+        searchable: 'text',
       },
       {
         field: 'name',
@@ -45,22 +56,16 @@ export function createNPCLayout() {
         size: '200px',
         render: 'text',
         sortable: true,
-        searchable: 'text',
-      },
-      {
-        field: 'container',
-        text: 'Asset Container',
-        size: '300px',
-        render: 'dropdown-tooltip',
-        sortable: true,
+        searchAll: true,
         searchable: 'text',
       },
       {
         field: 'zone',
         text: 'Zone',
-        size: '300px',
-        render: 'dropdown-tooltip',
+        size: '220px',
+        render: 'dropdown',
         sortable: true,
+        searchAll: true,
         searchable: 'text',
       },
       {
@@ -79,10 +84,12 @@ export function createNPCLayout() {
     onAdd: function(event) { openNPCPopup(event) },
     onEdit: function(event) { openNPCPopup(event) },
     onDblClick: function(event) { openNPCPopup(event) },
-    onSelect: function(event) { reloadStoreGrid(event) },
+    onSearch: function(event) { helpers.searchAllFilter(event) },
+    onSelect: function(event) { reloadDetails(event) },
     onDelete: async function(event) {
       await event.complete
-      clearStoreGrid()
+      loadContainerAssets(0)
+      loadStoreItems(0)
     },
   })
 
@@ -108,6 +115,7 @@ export function createNPCLayout() {
       toolbarSearch: false,
       toolbarReload: true,
       searchSave: false,
+      lineNumbers: true,
     },
     columns: [
       {
@@ -124,7 +132,7 @@ export function createNPCLayout() {
       },
       {
         field: 'item',
-        text: 'Item',
+        text: 'Store Item',
         size: '100%',
         render: 'dropdown',
       },
@@ -134,42 +142,76 @@ export function createNPCLayout() {
     onDblClick: function(event) { openNPCStoreItemPopup(event) },
   })
 
-  function clearStoreGrid() {
-    storeGrid.routeData.id = 0
-    storeGrid.clear()
-    storeGrid.toolbar.disable('w2ui-add')
-  }
-
-  async function reloadStoreGrid(event) {
-    await event.complete
-    const selection = event.owner.getSelection()
-    if (selection.length != 1) {
-      clearStoreGrid()
+  async function loadStoreItems(npcID) {
+    storeGrid.routeData.id = npcID
+    if (npcID == 0) {
+      storeGrid.clear()
+      storeGrid.toolbar.disable('w2ui-add')
     } else {
-      storeGrid.routeData.id = selection[0]
       await storeGrid.reload()
       storeGrid.toolbar.enable('w2ui-add')
     }
   }
 
-  return new w2layout({
+  const { containerAssetGrid, loadContainerAssets } = createContainerAssetGrid()
+
+  async function reloadDetails(event) {
+    await event.complete
+    const tabs = layout.get('main').tabs
+    if (tabs.active == 'help') {
+      tabs.click('container')
+    }
+    const selection = event.owner.getSelection()
+    const npc = selection.length == 1 ? event.owner.get(selection[0]) : null
+    loadContainerAssets(npc?.container.id ?? 0, npc?.container_name)
+    loadStoreItems(npc?.id ?? 0)
+  }
+
+  const helpLayout = new w2layout({
+    name: 'npcHelpLayout',
+    panels: [
+      { type: 'main' },
+    ],
+    onRender: async function(event) {
+      await event.complete
+      event.owner.load('main', '/admin/pages/npcs.html')
+    },
+  })
+
+  const layout = new w2layout({
     name: 'npcLayout',
     padding: 5,
     panels: [
       { type: 'left', size: '50%', resizable: true, html: grid },
-      { type: 'main', html: storeGrid },
-      { type: 'right', size: '25%', resizable: true },
+      {
+        type: 'main',
+        tabs: {
+          tabs: [
+            { id: 'container', text: 'Asset Container', component: containerAssetGrid },
+            { id: 'store', text: 'Store Items', component: storeGrid },
+            { id: 'help', text: 'Information', component: helpLayout },
+          ],
+          onClick: event => tabManager.OnClick(event),
+        },
+      },
     ],
     onRender: async function(event) {
-      clearStoreGrid()
+      loadContainerAssets(0)
+      loadStoreItems(0)
       await event.complete
-      event.owner.load('right', '/admin/pages/npcs.html')
+      event.owner.get('main').tabs.click('container')
     },
     onDestroy: function() {
       grid.destroy()
+      containerAssetGrid.destroy()
       storeGrid.destroy()
+      helpLayout.destroy()
     },
   })
+
+  const tabManager = new helpers.TabManager(layout.get('main').tabs)
+
+  return layout
 }
 
 function openNPCPopup(event) {
@@ -191,24 +233,44 @@ function openNPCPopup(event) {
         },
       },
       {
-        field: 'name',
+        field: 'oid_type',
+        type: 'list',
+        options: helpers.remoteListOptions('/api/v1/oidtype/dropdown'),
+        html: {
+          label: 'Container OID',
+          attr: 'size="15" placeholder="OID Type"',
+          text: ' @oid',
+          span: 6,
+          column: 0,
+        },
+      },
+      {
+        field: 'oid',
+        type: 'text',
+        html: {
+          label: '',
+          attr: 'size="20" placeholder="Automatic"',
+          anchor: '@oid',
+        },
+      },
+      {
+        field: 'container_name',
         type: 'text',
         required: true,
         html: {
-          label: 'NPC Name',
+          label: 'Container Name',
           attr: 'style="width:100%;"',
           span: 6,
           column: 0,
         },
       },
       {
-        field: 'container',
-        type: 'list',
+        field: 'name',
+        type: 'text',
         required: true,
-        options: helpers.remoteListOptions('/api/v1/container/dropdown'),
         html: {
-          label: 'Asset Container',
-          attr: 'style="width:100%;" placeholder="Type to search..."',
+          label: 'NPC Name',
+          attr: 'style="width:100%;"',
           span: 6,
           column: 0,
         },
@@ -249,7 +311,7 @@ function openNPCPopup(event) {
   w2popup.open({
     title: isEditMode ? 'Edit NPC' : 'New NPC',
     body: '<div id="popup-form" style="width: 100%; height: 100%;"></div>',
-    width: 600, height: 340, showMax: false, resizable: false,
+    width: 600, height: 380, showMax: false, resizable: false,
   })
     .then(() => form.render('#popup-form'))
     .close(() => form.destroy())
@@ -280,7 +342,7 @@ function openNPCStoreItemPopup(event) {
         required: true,
         options: helpers.remoteListOptions('/api/v1/item/dropdown'),
         html: {
-          label: 'Item',
+          label: 'Store Item',
           attr: 'style="width:100%;" placeholder="Type to search..."',
           span: 6,
           column: 0,

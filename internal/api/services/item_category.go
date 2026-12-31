@@ -8,12 +8,9 @@ import (
 
 	"github.com/dv1x3r/amazing-core/internal/lib/graph"
 	"github.com/dv1x3r/amazing-core/internal/lib/wrap"
-	"github.com/dv1x3r/amazing-core/internal/network/gsf/types"
 	"github.com/dv1x3r/amazing-core/internal/network/gsf/types/oidtype"
 	"github.com/dv1x3r/w2go/w2"
 	"github.com/dv1x3r/w2go/w2db"
-
-	"github.com/huandu/go-sqlbuilder"
 )
 
 var (
@@ -24,54 +21,33 @@ var (
 type Category struct {
 	ID       int              `json:"id"`
 	OID      w2.Field[string] `json:"oid"`
-	OIDStr   string           `json:"oid_str"`
 	Name     w2.Field[string] `json:"name"`
 	Parent   w2.Dropdown      `json:"parent"`
 	IsPublic w2.Field[bool]   `json:"is_public"`
 }
 
-func (s *Service) GetCategoryGrid(ctx context.Context, req w2.GetGridRequest) (w2.GetGridResponse[Category], error) {
+// GetCategoryGrid returns all categories without paging, the page builds a tree of them.
+func (s *Service) GetCategoryGrid(ctx context.Context) (w2.GetGridResponse[Category], error) {
 	const op = "api.Service.GetCategoryGrid"
-	res, err := w2db.GetGridContext(ctx, s.store.DB(), req, w2db.GetGridOptions[Category]{
-		From: "item_category as ic",
-		Select: []string{
-			"ic.id",
-			"ic.gsfoid",
-			"ic.name",
-			"ic.is_public",
-			"ic.parent_id",
-			"icp.name as parent_name",
-		},
-		Where: map[string]string{
-			"id":   "ic.id",
-			"oid":  "ic.gsfoid",
-			"name": "ic.name",
-		},
-		OrderBy: map[string]string{
-			"id":     "ic.id",
-			"oid":    "ic.gsfoid",
-			"name":   "ic.name",
-			"parent": "icp.name",
-		},
-		Build: func(sb *sqlbuilder.SelectBuilder, _ w2db.GetGridBuildOptions) {
-			sb.JoinWithOption(sqlbuilder.LeftJoin, "item_category as icp", "icp.id = ic.parent_id")
-		},
+	records, err := w2db.SelectContext(ctx, s.store.DB(), w2db.SelectOptions[Category]{
+		Query: `
+			select ic.id, ic.gsfoid, ic.name, ic.is_public, ic.parent_id, icp.name
+			from item_category as ic
+			left join item_category as icp on icp.id = ic.parent_id
+			order by ic.name;
+		`,
 		Scan: func(rows *sql.Rows, record *Category) error {
-			if err := rows.Scan(
+			return rows.Scan(
 				&record.ID,
 				&record.OID,
 				&record.Name,
 				&record.IsPublic,
 				&record.Parent.ID,
 				&record.Parent.Text,
-			); err != nil {
-				return err
-			}
-			record.OIDStr = types.OIDFromString(record.OID.V).String()
-			return nil
+			)
 		},
 	})
-	return res, wrap.IfErr(op, err)
+	return w2.NewGetGridResponse(records, len(records)), wrap.IfErr(op, err)
 }
 
 func (s *Service) CreateCategory(ctx context.Context, req w2.SaveFormRequest[Category]) (int, error) {

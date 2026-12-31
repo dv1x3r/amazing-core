@@ -43,7 +43,9 @@ func (h *Handler) PostNPCForm(w http.ResponseWriter, r *http.Request) error {
 	} else {
 		err = h.svc.UpdateNPC(r.Context(), req)
 	}
-	if errors.Is(err, services.ErrNPCExists) {
+	if errors.Is(err, services.ErrContainerExists) {
+		return wrap.WithHTTPStatus(err, http.StatusConflict)
+	} else if errors.Is(err, services.ErrNPCExists) {
 		return wrap.WithHTTPStatus(err, http.StatusConflict)
 	} else if err != nil {
 		return err
@@ -58,6 +60,8 @@ func (h *Handler) PostNPCRemove(w http.ResponseWriter, r *http.Request) error {
 	}
 	err = h.svc.DeleteNPCs(r.Context(), req)
 	if errors.Is(err, services.ErrNPCInUse) {
+		return wrap.WithHTTPStatus(err, http.StatusConflict)
+	} else if errors.Is(err, services.ErrContainerInUse) {
 		return wrap.WithHTTPStatus(err, http.StatusConflict)
 	} else if err != nil {
 		return err

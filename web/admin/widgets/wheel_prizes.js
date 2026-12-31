@@ -23,8 +23,15 @@ export function createWheelPrizeLayout() {
       toolbarSearch: false,
       toolbarReload: true,
       searchSave: false,
+      lineNumbers: true,
     },
     columns: [
+      {
+        field: 'icon',
+        text: x => x.field ? '' : 'Icon',
+        size: '40px',
+        render: 'icon-sm',
+      },
       {
         field: 'id',
         text: 'ID',
@@ -33,44 +40,38 @@ export function createWheelPrizeLayout() {
         sortable: true,
       },
       {
-        field: 'icon',
-        text: x => x.field ? '' : 'Icon',
-        size: '40px',
-        render: 'icon-sm',
-      },
-      {
         field: 'slot',
         text: 'Sector',
-        size: '80px',
+        size: '60px',
         render: 'int',
         sortable: true,
       },
       {
         field: 'layer',
         text: 'Layer',
-        size: '80px',
-        render: 'int',
-        sortable: true,
-      },
-      {
-        field: 'item',
-        text: 'Item',
-        size: '200px',
-        render: 'dropdown',
-        sortable: true,
-      },
-      {
-        field: 'coins',
-        text: 'Coins',
-        size: '80px',
+        size: '60px',
         render: 'int',
         sortable: true,
       },
       {
         field: 'xp',
         text: 'XP',
-        size: '80px',
+        size: '60px',
         render: 'int',
+        sortable: true,
+      },
+      {
+        field: 'coins',
+        text: 'Coins',
+        size: '60px',
+        render: 'int',
+        sortable: true,
+      },
+      {
+        field: 'item',
+        text: 'Prize Item',
+        size: '220px',
+        render: 'dropdown',
         sortable: true,
       },
     ],
@@ -83,20 +84,45 @@ export function createWheelPrizeLayout() {
     onDblClick: function(event) { openWheelPrizePopup(event) },
   })
 
-  return new w2layout({
-    name: 'wheelPrizeLayout',
+  const helpLayout = new w2layout({
+    name: 'wheelPrizeHelpLayout',
     panels: [
-      { type: 'left', html: grid, resizable: true, size: -420 },
       { type: 'main' },
     ],
     onRender: async function(event) {
       await event.complete
       event.owner.load('main', '/admin/pages/wheel_prizes.html')
     },
+  })
+
+  const layout = new w2layout({
+    name: 'wheelPrizeLayout',
+    padding: 5,
+    panels: [
+      { type: 'left', size: '50%', resizable: true, html: grid },
+      {
+        type: 'main',
+        tabs: {
+          tabs: [
+            { id: 'help', text: 'Information', component: helpLayout },
+          ],
+          onClick: event => tabManager.OnClick(event),
+        },
+      },
+    ],
+    onRender: async function(event) {
+      await event.complete
+      event.owner.get('main').tabs.click('help')
+    },
     onDestroy: function() {
       grid.destroy()
+      helpLayout.destroy()
     },
   })
+
+  const tabManager = new helpers.TabManager(layout.get('main').tabs)
+
+  return layout
 }
 
 function openWheelPrizePopup(event) {
@@ -115,6 +141,7 @@ function openWheelPrizePopup(event) {
           attr: 'size="15" readonly',
           span: 6,
           column: 0,
+          group: 'Wheel Prize',
         },
       },
       {
@@ -144,14 +171,15 @@ function openWheelPrizePopup(event) {
         },
       },
       {
-        field: 'item',
-        type: 'list',
-        options: helpers.remoteListOptions('/api/v1/item/dropdown'),
+        field: 'xp',
+        type: 'int',
+        options: { min: 0 },
         html: {
-          label: 'Item',
-          attr: 'style="width:100%;" placeholder="Type to search..."',
+          label: 'XP',
+          attr: 'size="10" placeholder="0"',
           span: 6,
           column: 0,
+          group: 'Rewards',
         },
       },
       {
@@ -166,12 +194,12 @@ function openWheelPrizePopup(event) {
         },
       },
       {
-        field: 'xp',
-        type: 'int',
-        options: { min: 0 },
+        field: 'item',
+        type: 'list',
+        options: helpers.remoteListOptions('/api/v1/item/dropdown'),
         html: {
-          label: 'XP',
-          attr: 'size="10" placeholder="0"',
+          label: 'Prize Item',
+          attr: 'style="width:100%;" placeholder="Type to search..."',
           span: 6,
           column: 0,
         },
@@ -191,7 +219,7 @@ function openWheelPrizePopup(event) {
   w2popup.open({
     title: isEditMode ? 'Edit Wheel Prize' : 'New Wheel Prize',
     body: '<div id="popup-form" style="width: 100%; height: 100%;"></div>',
-    width: 600, height: 380, showMax: false, resizable: false,
+    width: 600, height: 480, showMax: false, resizable: false,
   })
     .then(() => form.render('#popup-form'))
     .close(() => form.destroy())

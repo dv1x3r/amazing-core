@@ -16,13 +16,13 @@ func (s *Service) GetAssetsDropdown(ctx context.Context, req w2.GetDropdownReque
 		From:    "asset as a",
 		IDField: "a.id",
 		TextField: `
-			concat_ws(' - ',
-				coalesce(at.name, '[NO TYPE]'),
-				a.gsfoid,
+			concat_ws(' · ',
 				coalesce(a.res_name, '[NULL]'),
-				a.bundle_version
+				coalesce(at.name, '[NO TYPE]'),
+				a.bundle_version,
+				a.gsfoid
 			)`,
-		OrderByField: "at.name, a.gsfoid",
+		OrderByField: "a.res_name is null, a.res_name, at.name, a.bundle_version, a.gsfoid",
 		Build: func(sb *sqlbuilder.SelectBuilder) {
 			sb.JoinWithOption(sqlbuilder.LeftJoin, "asset_type as at", "at.id = a.asset_type_id")
 		},

@@ -1,5 +1,6 @@
 import { w2form, w2grid, w2layout, w2popup } from '/lib/w2ui.es6.min.js'
 import * as helpers from '/lib/w2ui.helpers.js'
+import { createContainerAssetGrid } from './containers.js'
 
 export function createStoreThemeLayout() {
   const grid = new w2grid({
@@ -20,18 +21,17 @@ export function createStoreThemeLayout() {
       toolbarEdit: true,
       toolbarDelete: true,
       toolbarSave: false,
-      toolbarSearch: true,
+      toolbarSearch: false,
       toolbarReload: true,
       searchSave: false,
+      lineNumbers: true,
     },
     columns: [
       {
-        field: 'id',
-        text: 'ID',
-        size: '60px',
-        hidden: true,
-        sortable: true,
-        searchable: 'int',
+        field: 'container',
+        text: 'Asset Container',
+        size: '220px',
+        render: 'dropdown-tooltip',
       },
       {
         field: 'icon',
@@ -40,26 +40,10 @@ export function createStoreThemeLayout() {
         render: 'icon-sm',
       },
       {
-        field: 'container',
-        text: 'Asset Container',
-        size: '300px',
-        render: 'dropdown-tooltip',
-        sortable: true,
-        searchable: 'text',
-      },
-      {
-        field: 'parent',
-        text: 'Parent Theme',
-        size: '200px',
-        render: 'dropdown',
-        sortable: true,
-      },
-      {
         field: 'ordinal',
         text: 'Ordinal',
         size: '70px',
         render: 'int',
-        sortable: true,
       },
       {
         field: 'items',
@@ -67,33 +51,94 @@ export function createStoreThemeLayout() {
         size: '70px',
         render: 'int',
       },
-    ],
-    defaultOperator: {
-      'text': 'contains',
-    },
-    sortData: [
-      { field: 'parent', direction: 'asc' },
-      { field: 'ordinal', direction: 'asc' },
+      {
+        field: 'id',
+        text: 'ID',
+        size: '60px',
+        hidden: true,
+      },
     ],
     onAdd: function(event) { openStoreThemePopup(event) },
     onEdit: function(event) { openStoreThemePopup(event) },
     onDblClick: function(event) { openStoreThemePopup(event) },
+    onLoad: async function(event) {
+      const grid = event.owner
+      const data = event.detail.data
+      if (data?.status != 'success') return
+      const themes = data.records
+      themes.forEach(x => {
+        x.recid = x.id
+        x.w2ui = { children: themes.filter(y => y.parent.id == x.id) }
+      })
+      data.records = themes.filter(x => x.parent.id == null)
+      data.total = data.records.length
+      await event.complete
+      // expand adds the children to grid.records, so the loop reaches them too
+      for (const record of grid.records) {
+        grid.expand(record.recid, true)
+      }
+      grid.refresh()
+    },
+    onCollapse: function(event) { event.preventDefault() },
+    onSelect: function(event) { reloadContainer(event) },
+    onDelete: async function(event) {
+      await event.complete
+      loadContainerAssets(0)
+    },
   })
 
-  return new w2layout({
-    name: 'storeThemeLayout',
+  const { containerAssetGrid, loadContainerAssets } = createContainerAssetGrid()
+
+  async function reloadContainer(event) {
+    await event.complete
+    layout.get('main').tabs.click('container')
+    const selection = event.owner.getSelection()
+    const record = selection.length == 1 ? event.owner.get(selection[0]) : null
+    await loadContainerAssets(record?.container.id ?? 0, record?.container.text)
+  }
+
+  const helpLayout = new w2layout({
+    name: 'storeThemeHelpLayout',
     panels: [
-      { type: 'left', html: grid, resizable: true, size: -420 },
       { type: 'main' },
     ],
     onRender: async function(event) {
       await event.complete
       event.owner.load('main', '/admin/pages/store_themes.html')
     },
+  })
+
+  const layout = new w2layout({
+    name: 'storeThemeLayout',
+    padding: 5,
+    panels: [
+      { type: 'left', size: '50%', resizable: true, html: grid },
+      {
+        type: 'main',
+        tabs: {
+          tabs: [
+            { id: 'container', text: 'Asset Container', component: containerAssetGrid },
+            { id: 'help', text: 'Information', component: helpLayout },
+          ],
+          onClick: event => tabManager.OnClick(event),
+        },
+      },
+    ],
+    onRender: async function(event) {
+      loadContainerAssets(0)
+      await event.complete
+      event.owner.get('main').tabs.click('container')
+    },
     onDestroy: function() {
       grid.destroy()
+      containerAssetGrid.destroy()
+      helpLayout.destroy()
     },
   })
+
+  const tabManager = new helpers.TabManager(layout.get('main').tabs)
+
+  return layout
 }
 
 function openStoreThemePopup(event) {

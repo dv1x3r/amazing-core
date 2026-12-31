@@ -5,13 +5,17 @@
   <section>
     <h3>Fields</h3>
     <p>
-      <b>Fish</b>: an item. The first <code>Text</code> of its container is the fish config,
+      <b>Fish Item</b>: an item. The first <code>Text</code> of its container is the fish config,
       the first <code>Images</code> is the picture in the reward window.
+      Without a <code>Text</code> the game does not start when this fish bites.
       <br>
       <b>Rarity</b>: shown when the fish is caught, it does not change the chance.
       <br>
-      <b>Chance</b>: compared with the other fish of the same water, 20 is caught twice as often as 10,
-      0 is never caught. Every water needs at least one fish with a chance, the game does not start without it.
+      <b>% River</b>, <b>% Ocean</b>, <b>% Pond</b>, <b>% Swamp</b>: the chance in this water, 0% is never caught.
+      The fish of one water should add up to 100%. With another sum the chances are its shares:
+      10% of 160% is 6.25%.
+      <br>
+      Every water needs at least one fish with a chance, the game does not start without it.
     </p>
   </section>
 
@@ -19,7 +23,7 @@
     <h3>Waters</h3>
     <p>
       The zone has only four waters: river, ocean, pond and swamp.
-      Each one is a quest of Bobbin & Sinker named <code>Activity.Fishing.*</code>, do not rename it.
+      Each one is a quest of Bobbin & Sinker with the <b>Activity</b> <code>Activity.Fishing.*</code>.
       <br>
       Its rewards are given for every caught fish.
       <br>

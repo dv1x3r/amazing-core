@@ -21,18 +21,6 @@ func (h *Handler) GetBuildingGrid(w http.ResponseWriter, r *http.Request) error 
 	return res.Write(w)
 }
 
-func (h *Handler) GetBuildingDropdown(w http.ResponseWriter, r *http.Request) error {
-	req, err := w2.ParseGetDropdownRequest(r.URL.Query().Get("request"))
-	if err != nil {
-		return wrap.WithHTTPStatus(err, http.StatusBadRequest)
-	}
-	res, err := h.svc.GetBuildingsDropdown(r.Context(), req)
-	if err != nil {
-		return err
-	}
-	return res.Write(w)
-}
-
 func (h *Handler) PostBuildingForm(w http.ResponseWriter, r *http.Request) error {
 	req, err := w2.ParseSaveFormRequest[services.Building](r.Body)
 	if err != nil {
@@ -43,7 +31,7 @@ func (h *Handler) PostBuildingForm(w http.ResponseWriter, r *http.Request) error
 	} else {
 		err = h.svc.UpdateBuilding(r.Context(), req)
 	}
-	if errors.Is(err, services.ErrBuildingExists) {
+	if errors.Is(err, services.ErrContainerExists) {
 		return wrap.WithHTTPStatus(err, http.StatusConflict)
 	} else if err != nil {
 		return err
@@ -56,7 +44,10 @@ func (h *Handler) PostBuildingRemove(w http.ResponseWriter, r *http.Request) err
 	if err != nil {
 		return wrap.WithHTTPStatus(err, http.StatusBadRequest)
 	}
-	if err := h.svc.DeleteBuildings(r.Context(), req); err != nil {
+	err = h.svc.DeleteBuildings(r.Context(), req)
+	if errors.Is(err, services.ErrContainerInUse) {
+		return wrap.WithHTTPStatus(err, http.StatusConflict)
+	} else if err != nil {
 		return err
 	}
 	return w2.NewSuccessResponse().Write(w, http.StatusOK)

@@ -21,18 +21,6 @@ func (h *Handler) GetAvatarGrid(w http.ResponseWriter, r *http.Request) error {
 	return res.Write(w)
 }
 
-func (h *Handler) GetAvatarDropdown(w http.ResponseWriter, r *http.Request) error {
-	req, err := w2.ParseGetDropdownRequest(r.URL.Query().Get("request"))
-	if err != nil {
-		return wrap.WithHTTPStatus(err, http.StatusBadRequest)
-	}
-	res, err := h.svc.GetAvatarsDropdown(r.Context(), req)
-	if err != nil {
-		return err
-	}
-	return res.Write(w)
-}
-
 func (h *Handler) PostAvatarForm(w http.ResponseWriter, r *http.Request) error {
 	req, err := w2.ParseSaveFormRequest[services.Avatar](r.Body)
 	if err != nil {
@@ -43,7 +31,9 @@ func (h *Handler) PostAvatarForm(w http.ResponseWriter, r *http.Request) error {
 	} else {
 		err = h.svc.UpdateAvatar(r.Context(), req)
 	}
-	if errors.Is(err, services.ErrAvatarExists) {
+	if errors.Is(err, services.ErrContainerExists) {
+		return wrap.WithHTTPStatus(err, http.StatusConflict)
+	} else if errors.Is(err, services.ErrAvatarExists) {
 		return wrap.WithHTTPStatus(err, http.StatusConflict)
 	} else if err != nil {
 		return err
@@ -56,7 +46,10 @@ func (h *Handler) PostAvatarRemove(w http.ResponseWriter, r *http.Request) error
 	if err != nil {
 		return wrap.WithHTTPStatus(err, http.StatusBadRequest)
 	}
-	if err := h.svc.DeleteAvatars(r.Context(), req); err != nil {
+	err = h.svc.DeleteAvatars(r.Context(), req)
+	if errors.Is(err, services.ErrContainerInUse) {
+		return wrap.WithHTTPStatus(err, http.StatusConflict)
+	} else if err != nil {
 		return err
 	}
 	return w2.NewSuccessResponse().Write(w, http.StatusOK)

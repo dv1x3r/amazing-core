@@ -10,6 +10,7 @@
     <h3>Fields</h3>
     <p>
       <b>Categories</b>, <b>Acceptable Slots</b>: an item can have several of them. The slots are where a Zing wears it.
+      The slot must be the same as in the file of the item.
       <br>
       <b>Store Theme</b>: the place in the World Shop, an item without it is not sold there.
       The items of an NPC store are set on the <b>NPCs</b> page.
@@ -34,11 +35,10 @@
       and an <b>Interior Container</b>.
       <br>
       The interior needs <code>Scene_Unity3D</code> with the <code>Main_Scene</code> group and <code>EmptyScene</code>.
-      The scene is the <code>Interior_N</code> of the house <code>Text</code> treenode. Without a scene of that name the first one is loaded.
+      The scene is the <code>Interior_N</code> of the house <code>Text</code> treenode.
+      Without a scene of that name the first one is loaded.
       <br>
-      A bought house gets its interior, a house added on the <b>Players</b> page too.
-      A house from a quest or the wheel has none.
-      To replace an item of a player with a house, delete it and add the house.
+      A bought house gets its interior, a house from a quest or the wheel has none.
       <br>
       A new player gets the item with the name <code>Hilltop Home</code>, it already stands in the yard.
     </p>
@@ -61,9 +61,6 @@
     <h3>Player Items</h3>
     <p>
       The yard and the interiors of a player are in <b>Players</b>, <b>Mazes</b>.
-      <br>
-      <b>Placed In</b>, <b>Position</b>, <b>Attached To</b> and <b>Mount</b>
-      of a player item are changed by the game.
     </p>
   </section>
 

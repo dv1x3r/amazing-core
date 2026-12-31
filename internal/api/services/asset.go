@@ -67,7 +67,6 @@ func (s *Service) GetAssetGrid(ctx context.Context, req w2.GetGridRequest) (w2.G
 		OrderBy: map[string]string{
 			"id":             "a.id",
 			"oid":            "a.gsfoid",
-			"oid_str":        "a.gsfoid",
 			"cdnid":          "a.cdnid COLLATE BINARY",
 			"file_type":      "ft.name",
 			"asset_type":     "at.name",

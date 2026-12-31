@@ -18,11 +18,11 @@ import (
 // ErrFishNotFound is a water where no fish has a chance.
 var ErrFishNotFound = errors.New("fish not found")
 
-// GetActivityQuest returns the quest with the name of the activity, like "Activity.Fishing.River", or nil.
+// GetActivityQuest returns the quest of the activity, like "Activity.Fishing.River", or nil.
 func (s *Service) GetActivityQuest(ctx context.Context, platform gsf.Platform, activity string) (*types.Quest, error) {
 	const op = "game.Service.GetActivityQuest"
 	var containerID int
-	err := s.store.DB().QueryRowContext(ctx, `select container_id from quest where name = ?;`, activity).Scan(&containerID)
+	err := s.store.DB().QueryRowContext(ctx, `select container_id from quest where activity = ?;`, activity).Scan(&containerID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -44,7 +44,7 @@ func (s *Service) HookFish(ctx context.Context, playerOID, playerQuestOID types.
 	var activity string
 	var itemID *int
 	err := s.store.DB().QueryRowContext(ctx, `
-			select pq.id, q.name, pq.item_id
+			select pq.id, coalesce(q.activity, ''), pq.item_id
 			from player_quest as pq
 			join player as pl on pl.id = pq.player_id
 			join quest as q on q.id = pq.quest_id

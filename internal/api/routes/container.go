@@ -34,6 +34,18 @@ func (h *Handler) GetContainerDropdown(w http.ResponseWriter, r *http.Request) e
 	return res.Write(w)
 }
 
+func (h *Handler) GetContainerPackageDropdown(w http.ResponseWriter, r *http.Request) error {
+	req, err := w2.ParseGetDropdownRequest(r.URL.Query().Get("request"))
+	if err != nil {
+		return wrap.WithHTTPStatus(err, http.StatusBadRequest)
+	}
+	res, err := h.svc.GetPackagesDropdown(r.Context(), req)
+	if err != nil {
+		return err
+	}
+	return res.Write(w)
+}
+
 func (h *Handler) PostContainerForm(w http.ResponseWriter, r *http.Request) error {
 	req, err := w2.ParseSaveFormRequest[services.Container](r.Body)
 	if err != nil {

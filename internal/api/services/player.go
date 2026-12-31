@@ -11,8 +11,6 @@ import (
 	"github.com/dv1x3r/amazing-core/internal/network/gsf/types/oidtype"
 	"github.com/dv1x3r/w2go/w2"
 	"github.com/dv1x3r/w2go/w2db"
-
-	"github.com/huandu/go-sqlbuilder"
 )
 
 var (
@@ -21,10 +19,11 @@ var (
 )
 
 type PlayerList struct {
-	ID       int    `json:"id"`
-	OID      string `json:"oid"`
-	OIDStr   string `json:"oid_str"`
-	Username string `json:"username"`
+	ID        int         `json:"id"`
+	OID       string      `json:"oid"`
+	OIDStr    string      `json:"oid_str"`
+	Username  string      `json:"username"`
+	CreatedAt w2.UnixTime `json:"created_at"`
 }
 
 type PlayerDetails struct {
@@ -41,7 +40,6 @@ type PlayerDetails struct {
 	XP                  int         `json:"xp"`
 	Coins               int         `json:"coins"`
 	EPoints             int         `json:"epoints"`
-	ActiveAvatar        w2.Dropdown `json:"active_avatar"`
 }
 
 func (s *Service) GetPlayerListGrid(ctx context.Context, req w2.GetGridRequest) (w2.GetGridResponse[PlayerList], error) {
@@ -52,22 +50,25 @@ func (s *Service) GetPlayerListGrid(ctx context.Context, req w2.GetGridRequest) 
 			"p.id",
 			"p.gsfoid",
 			"p.username",
+			"p.created_at",
 		},
 		Where: map[string]string{
 			"id":       "p.id",
 			"oid":      "p.gsfoid",
 			"username": "p.username",
 		},
-		Build: func(sb *sqlbuilder.SelectBuilder, opts w2db.GetGridBuildOptions) {
-			if !opts.Counting {
-				sb.OrderByAsc("p.id")
-			}
+		OrderBy: map[string]string{
+			"id":         "p.id",
+			"oid":        "p.gsfoid",
+			"username":   "p.username",
+			"created_at": "p.created_at",
 		},
 		Scan: func(rows *sql.Rows, record *PlayerList) error {
 			if err := rows.Scan(
 				&record.ID,
 				&record.OID,
 				&record.Username,
+				&record.CreatedAt,
 			); err != nil {
 				return err
 			}
@@ -97,11 +98,6 @@ func (s *Service) GetPlayerDetailsForm(ctx context.Context, req w2.GetFormReques
 			"p.xp",
 			"p.coins",
 			"p.epoints",
-			"pa.id as active_avatar_id",
-			"(pa.gsfoid || ' - ' || pa.name) as active_avatar_name",
-		},
-		Build: func(sb *sqlbuilder.SelectBuilder) {
-			sb.JoinWithOption(sqlbuilder.LeftJoin, "player_avatar as pa", "pa.player_id = p.id and pa.is_active = 1")
 		},
 		Scan: func(row *sql.Row, record *PlayerDetails) error {
 			return row.Scan(
@@ -118,8 +114,6 @@ func (s *Service) GetPlayerDetailsForm(ctx context.Context, req w2.GetFormReques
 				&record.XP,
 				&record.Coins,
 				&record.EPoints,
-				&record.ActiveAvatar.ID,
-				&record.ActiveAvatar.Text,
 			)
 		},
 	})
@@ -131,20 +125,12 @@ func (s *Service) GetPlayerDetailsForm(ctx context.Context, req w2.GetFormReques
 
 func (s *Service) UpdatePlayerDetails(ctx context.Context, req w2.SaveFormRequest[PlayerDetails]) error {
 	const op = "api.Service.UpdatePlayerDetails"
-	playerAvatarID := req.Record.ActiveAvatar.ID.V
-	playerID := req.RecID
 	// An empty date is saved as 0, the player gets all the spins of the wheel.
 	if req.Record.WheelSpinsFrom.IsZero() {
 		req.Record.WheelSpinsFrom.Time = time.Unix(0, 0)
 	}
 
-	tx, err := s.store.DB().BeginTx(ctx, nil)
-	if err != nil {
-		return wrap.IfErr(op, err)
-	}
-	defer tx.Rollback()
-
-	affected, err := w2db.UpdateContext(ctx, tx, w2db.UpdateOptions{
+	affected, err := w2db.UpdateContext(ctx, s.store.DB(), w2db.UpdateOptions{
 		Update: "player",
 		Values: map[string]any{
 			"gsfoid":                oidOrNext(w2.NewField(req.Record.OID), "player", oidtype.PLAYER),
@@ -160,24 +146,13 @@ func (s *Service) UpdatePlayerDetails(ctx context.Context, req w2.SaveFormReques
 			"wheel_spins_from":      req.Record.WheelSpinsFrom,
 		},
 		Where: map[string]any{
-			"id": playerID,
+			"id": req.RecID,
 		},
 	})
 	if s.store.IsErrConstraintUnique(err) {
 		return ErrPlayerExists
 	} else if affected == 0 && err == nil {
 		return ErrPlayerNotFound
-	} else if err != nil {
-		return wrap.IfErr(op, err)
 	}
-	_, err = tx.ExecContext(ctx, `
-			update player_avatar
-			set is_active = (id = ?)
-			where player_id = ?;
-		`, playerAvatarID, playerID)
-	if err != nil {
-		return wrap.IfErr(op, err)
-	}
-
-	return wrap.IfErr(op, tx.Commit())
+	return wrap.IfErr(op, err)
 }

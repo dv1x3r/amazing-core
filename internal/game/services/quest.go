@@ -20,7 +20,7 @@ import (
 var ErrQuestNotFound = errors.New("quest not found")
 
 // GetNPCQuest returns the quest the NPC offers to the player with its steps, or nil.
-// The quests with an activity name are not offered, see GetActivityQuest.
+// The quests with an activity are not offered, see GetActivityQuest.
 // The quests go by ordinal, each until the player completes it. Then the repeatable ones go again,
 // the one completed longest ago first.
 // A quest without a file for the platform is skipped.
@@ -49,7 +49,7 @@ func (s *Service) GetNPCQuest(ctx context.Context, platform gsf.Platform, player
 			from quest as q
 			join npc as n on n.id = q.npc_id
 			join asset_container as ac on ac.id = n.container_id
-			where ac.gsfoid = ? and q.parent_id is null and q.name not like 'Activity.%'
+			where ac.gsfoid = ? and q.parent_id is null and q.activity is null
 				and (last_completed_at is null or q.repeatable)
 			order by last_completed_at nulls first, q.ordinal;
 		`,
