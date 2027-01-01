@@ -2,11 +2,13 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"sync"
 	"syscall"
 	"time"
 
@@ -91,8 +93,8 @@ func main() {
 
 func run(cfg config.Config) error {
 	// ── Config check ────────────────────────────────────────────────────────────
-	if cfg.Servers.API == "" || cfg.Servers.Game == "" {
-		return fmt.Errorf("missing server configuration: api %q, game %q", cfg.Servers.API, cfg.Servers.Game)
+	if cfg.Servers.API == "" && cfg.Servers.Game == "" && cfg.Servers.GameWS == "" {
+		return errors.New("missing server configuration: no address for api, game or gameWS")
 	}
 
 	if cfg.Storage.Databases.Core == "" || cfg.Storage.Databases.Blob == "" {
@@ -149,22 +151,28 @@ func run(cfg config.Config) error {
 
 	// ── Services & Servers ──────────────────────────────────────────────────────
 	logBus := slogbus.New()
-	pythonRunner := python.NewRunner(logger.Get(), cfg.Python.Venv)
-
-	apiAuthenticator := webauth.NewAuthenticator(cfg.Secure.Session.Secure, cfg.Secure.Session.Key, cfg.Secure.Auth.Username, cfg.Secure.Auth.Password)
-	apiSvc := apiservices.NewService(logger.Get(), store, cfg, pythonRunner)
-	apiServer := api.NewServer(logger.Get(), routes.NewHandler(apiSvc, apiAuthenticator, logBus), store)
 
 	gameLogger := slog.New(logBus.Handler(logger.Get().Handler()))
 	gameSvc := gameservices.NewService(store)
-	gameServer := game.NewServer(gameLogger, gameSvc)
+	gameServer := game.NewServer(gameLogger, cfg, gameSvc)
+
+	apiAuthenticator := webauth.NewAuthenticator(cfg.Secure.Session.Secure, cfg.Secure.Session.Key, cfg.Secure.Auth.Username, cfg.Secure.Auth.Password)
+	apiSvc := apiservices.NewService(logger.Get(), store, cfg, python.NewRunner(logger.Get(), cfg.Python.Venv))
+	apiServer := api.NewServer(logger.Get(), routes.NewHandler(apiSvc, apiAuthenticator, logBus), store)
 
 	interruptCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	serveErr := make(chan error, 2)
-	go func() { serveErr <- apiServer.ListenAndServe(cfg.Servers.API) }()
-	go func() { serveErr <- gameServer.ListenAndServe(cfg.Servers.Game) }()
+	serveErr := make(chan error, 3)
+	if cfg.Servers.API != "" {
+		go func() { serveErr <- apiServer.ListenAndServe(cfg.Servers.API) }()
+	}
+	if cfg.Servers.Game != "" {
+		go func() { serveErr <- gameServer.ListenAndServe(cfg.Servers.Game) }()
+	}
+	if cfg.Servers.GameWS != "" {
+		go func() { serveErr <- gameServer.ListenAndServeWS(cfg.Servers.GameWS) }()
+	}
 
 	var err error
 	select {
@@ -177,7 +185,11 @@ func run(cfg config.Config) error {
 	defer cancel()
 
 	logBus.Close() // end log watch streams
-	apiServer.Shutdown(shutdownCtx)
-	gameServer.Shutdown(shutdownCtx)
+
+	// At the same time, so a long download from the api does not take the time of the players.
+	var wg sync.WaitGroup
+	wg.Go(func() { apiServer.Shutdown(shutdownCtx) })
+	wg.Go(func() { gameServer.Shutdown(shutdownCtx) })
+	wg.Wait()
 	return err
 }

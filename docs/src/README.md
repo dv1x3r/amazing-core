@@ -156,6 +156,7 @@ When the download is finished, you can start the game.
 - The API server will be available at [http://localhost:3000](http://localhost:3000)
 - Use `admin / admin` to log in to the dashboard
 - The game server will listen on `localhost:8182`
+- The game server for the web client will listen on `localhost:3001`
 
 ### Configuration
 
@@ -167,6 +168,7 @@ You can customize server settings using the `config.json` file.
 | `logger.handler`            | Log format: `pretty` (colored, formatted), `text`, `json`    |
 | `servers.api`               | HTTP API bind address (e.g. `localhost:3000`)                |
 | `servers.game`              | TCP game server bind address (e.g. `localhost:8182`)         |
+| `servers.gameWS`            | WebSocket game server bind address (e.g. `localhost:3001`)   |
 | `settings.assetDeliveryURL` | Base CDN URL sent to game clients, must end with `get/`      |
 | `settings.syncServerIP`     | Sync server IP sent in `InitLocation` responses              |
 | `settings.syncServerPort`   | Sync server port sent in `InitLocation` responses            |
@@ -181,6 +183,8 @@ You can customize server settings using the `config.json` file.
 | `secure.auth.password`      | Dashboard admin password                                     |
 | `secure.session.key`        | Cookie session signing key                                   |
 | `secure.session.secure`     | Set `Secure` flag on session cookie (enable behind HTTPS)    |
+
+A server without an address in `servers` does not start.
 
 ## Running the game on macOS
 

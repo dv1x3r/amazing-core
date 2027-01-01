@@ -16,6 +16,8 @@ import (
 const cdnWriteTimeout = 30 * time.Minute
 
 func (h *Handler) GetBlob(w http.ResponseWriter, r *http.Request) error {
+	// The web client is on another address, without this the browser does not give it the files.
+	w.Header().Set("Access-Control-Allow-Origin", "*")
 	data, err := h.svc.GetBlobData(r.Context(), r.PathValue("cdnid"))
 	if errors.Is(err, services.ErrBlobFileNotFound) {
 		return wrap.WithHTTPStatus(err, http.StatusNotFound)

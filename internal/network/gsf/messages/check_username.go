@@ -10,7 +10,7 @@ type CheckUsernameRequest struct {
 	Username string
 
 	// Player password, hidden from the logs.
-	Password types.Password `json:"-"`
+	Password types.Password
 }
 
 func (req *CheckUsernameRequest) Deserialize(reader gsf.ProtocolReader) {

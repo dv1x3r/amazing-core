@@ -95,6 +95,9 @@ func (w *World) Enter(player *Player, locationOID types.OID, pos types.Position,
 	player.location = locationOID.Int64()
 	player.pos = []types.Position{pos}
 	player.qth = qth
+	// The states are of the old location, e.g. fishing.
+	// The client sends the ones it still has after the landing.
+	player.states = nil
 	w.enterLocation(player)
 }
 

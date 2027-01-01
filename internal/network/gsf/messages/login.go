@@ -12,7 +12,7 @@ type LoginRequest struct {
 	LoginID string
 
 	// Player password, hidden from the logs.
-	Password types.Password `json:"-"`
+	Password types.Password
 
 	// The client always sends 1234.
 	SitePIN int32

@@ -9,13 +9,13 @@ import (
 type Request struct {
 	header  *Header
 	body    Deserializable
-	reader  ProtocolReader
+	reader  BodyReader
 	ctx     context.Context
 	conn    *Conn
 	dropped bool
 }
 
-func NewRequest(ctx context.Context, header *Header, reader ProtocolReader, conn *Conn) *Request {
+func NewRequest(ctx context.Context, header *Header, reader BodyReader, conn *Conn) *Request {
 	return &Request{
 		header: header,
 		reader: reader,

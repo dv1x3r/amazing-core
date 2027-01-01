@@ -2,17 +2,21 @@ package game
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"net"
+	"net/http"
 	"time"
 
+	"github.com/dv1x3r/amazing-core/internal/config"
 	"github.com/dv1x3r/amazing-core/internal/game/middleware"
 	"github.com/dv1x3r/amazing-core/internal/game/services"
 	"github.com/dv1x3r/amazing-core/internal/game/worldsync"
+	"github.com/dv1x3r/amazing-core/internal/lib/tcpserver"
+	"github.com/dv1x3r/amazing-core/internal/lib/webserver"
 	"github.com/dv1x3r/amazing-core/internal/network/gsf"
 	"github.com/dv1x3r/amazing-core/internal/network/gsf/bitprotocol"
+	"github.com/dv1x3r/amazing-core/internal/network/gsf/jsonprotocol"
 	"github.com/dv1x3r/amazing-core/internal/network/gsf/types/serviceclass"
 	"github.com/dv1x3r/amazing-core/internal/network/gsf/types/syncmessagetype"
 	"github.com/dv1x3r/amazing-core/internal/network/gsf/types/usermessagetype"
@@ -27,21 +31,21 @@ const keepAliveInterval = 30 * time.Second
 
 // Server is the game server, it owns the sessions and the world, the handlers get them from it.
 type Server struct {
-	logger   *slog.Logger
-	server   *gsf.Server
-	sessions *SessionManager
-	world    *worldsync.World
-	stop     chan struct{}
+	server    *gsf.Server
+	tcpServer *tcpserver.Server
+	wsServer  *webserver.Server
+	sessions  *SessionManager
+	world     *worldsync.World
+	stop      chan struct{}
 }
 
-func NewServer(logger *slog.Logger, svc *services.Service) *Server {
+func NewServer(logger *slog.Logger, cfg config.Config, svc *services.Service) *Server {
 	s := &Server{
-		logger:   logger,
 		sessions: NewSessionManager(),
 		world:    worldsync.NewWorld(),
 		stop:     make(chan struct{}),
 	}
-	handler := NewHandler(svc, s.sessions, s.world)
+	handler := NewHandler(cfg, svc, s.sessions, s.world)
 
 	router := gsf.NewRouter()
 
@@ -179,16 +183,15 @@ func NewServer(logger *slog.Logger, svc *services.Service) *Server {
 
 	s.server = &gsf.Server{
 		Router:      router,
-		Codec:       bitprotocol.NewBitCodec(),
 		IdleTimeout: idleTimeout,
 		Hooks: gsf.ServerHooks{
 			OnConnect: func(conn *gsf.Conn) {
-				logger.Info(fmt.Sprintf("tcp %s connected", conn.RemoteIP()))
+				logger.Info(fmt.Sprintf("%s %s connected", conn.Network(), conn.RemoteIP()))
 			},
 			OnDisconnect: func(conn *gsf.Conn, reason string) {
 				s.world.Disconnect(conn)
 				s.sessions.Detach(conn)
-				logger.Info(fmt.Sprintf("tcp %s disconnected: %s", conn.RemoteIP(), reason))
+				logger.Info(fmt.Sprintf("%s %s disconnected: %s", conn.Network(), conn.RemoteIP(), reason))
 			},
 			OnUnhandled: gsfLogger.OnUnhandled,
 			OnRequest:   gsfLogger.OnRequest,
@@ -196,23 +199,37 @@ func NewServer(logger *slog.Logger, svc *services.Service) *Server {
 		},
 	}
 
+	bitCodec := bitprotocol.NewBitCodec()
+	s.tcpServer = tcpserver.New(logger, "game", func(conn net.Conn) {
+		s.server.ServeConn(conn, bitCodec)
+	})
+
+	jsonCodec := jsonprotocol.NewJSONCodec()
+	wsRouter := http.NewServeMux()
+	wsRouter.HandleFunc("GET /ws", webSocketHandler(func(conn net.Conn) {
+		s.server.ServeConn(conn, jsonCodec)
+	}))
+	s.wsServer = webserver.New(logger, "game ws", wsRouter)
+
+	go s.keepAlive()
 	return s
 }
 
-// ListenAndServe returns nil after Shutdown.
+// ListenAndServe accepts the original clients, it returns nil after Shutdown.
 func (s *Server) ListenAndServe(address string) error {
-	s.server.Addr = address
-	s.logger.Info("starting the game server on " + address)
-	go s.keepAlive()
-	if err := s.server.ListenAndServe(); !errors.Is(err, net.ErrClosed) {
-		return err
-	}
-	return nil
+	return s.tcpServer.ListenAndServe(address)
+}
+
+// ListenAndServeWS accepts the web clients: the same messages, but in JSON over a WebSocket.
+// It returns nil after Shutdown.
+func (s *Server) ListenAndServeWS(address string) error {
+	return s.wsServer.ListenAndServe(address)
 }
 
 func (s *Server) Shutdown(ctx context.Context) {
-	s.logger.Info("shutting down the game server")
 	close(s.stop)
+	s.tcpServer.Shutdown()
+	s.wsServer.Shutdown(ctx)
 	s.server.Shutdown(ctx)
 }
 

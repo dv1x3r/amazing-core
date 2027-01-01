@@ -1,6 +1,8 @@
 package bitprotocol
 
 import (
+	"bufio"
+	"bytes"
 	"fmt"
 	"io"
 	"math"
@@ -16,6 +18,9 @@ var epochUnix = time.Date(1, 3, 1, 0, 0, 0, 0, time.UTC).Unix()
 // without it a small message with a false length allocates gigabytes.
 const maxListElements = 10_000
 
+// maxMessageSize limits the size of a message the server reads, the length format allows up to 256 MB.
+const maxMessageSize = 1 << 20
+
 type BitCodec struct {
 }
 
@@ -23,12 +28,55 @@ func NewBitCodec() *BitCodec {
 	return &BitCodec{}
 }
 
-func (BitCodec) NewReader(data []byte) gsf.ProtocolReader {
-	return NewBitReader(data)
+// ReadMessage reads the length and the bytes of a message, the last byte is zero.
+func (codec BitCodec) ReadMessage(stream *bufio.Reader) ([]byte, error) {
+	length, err := codec.ReadLength(stream)
+	if err != nil {
+		return nil, err
+	}
+
+	if length == 0 {
+		return nil, fmt.Errorf("empty message")
+	} else if length > maxMessageSize {
+		return nil, fmt.Errorf("message size %d is over %d", length, maxMessageSize)
+	}
+
+	data := make([]byte, length)
+	if _, err := io.ReadFull(stream, data); err != nil {
+		return nil, err
+	} else if data[len(data)-1] != 0 {
+		return nil, fmt.Errorf("invalid message")
+	}
+
+	return data, nil
 }
 
-func (BitCodec) NewWriter(platform gsf.Platform) gsf.ProtocolWriter {
-	return &BitWriter{stream: NewBitStream(), platform: platform}
+func (BitCodec) Decode(data []byte) (*gsf.Header, gsf.BodyReader, error) {
+	reader := NewBitReader(data)
+	if reader.ReadBool() {
+		return nil, nil, fmt.Errorf("null request")
+	}
+	header := &gsf.Header{}
+	reader.ReadObject(header)
+	return header, reader, nil
+}
+
+func (codec BitCodec) Encode(platform gsf.Platform, header *gsf.Header, body gsf.Serializable) ([]byte, error) {
+	writer := NewBitWriter(platform)
+	writer.WriteBool(false)
+	writer.WriteObject(header)
+	writer.WriteObject(body)
+
+	message := &bytes.Buffer{}
+	writer.CommitTo(message)
+	message.WriteByte(0)
+
+	packet := &bytes.Buffer{}
+	if err := codec.WriteLength(packet, message.Len()); err != nil {
+		return nil, err
+	}
+	packet.Write(message.Bytes())
+	return packet.Bytes(), nil
 }
 
 /*
@@ -176,8 +224,8 @@ type BitWriter struct {
 	platform gsf.Platform
 }
 
-func NewBitWriter() *BitWriter {
-	return &BitWriter{stream: NewBitStream()}
+func NewBitWriter(platform gsf.Platform) *BitWriter {
+	return &BitWriter{stream: NewBitStream(), platform: platform}
 }
 
 func (bw *BitWriter) Platform() gsf.Platform {
@@ -185,16 +233,10 @@ func (bw *BitWriter) Platform() gsf.Platform {
 }
 
 func (bw *BitWriter) CommitTo(writer io.Writer) {
-	size := bw.stream.Length()
-	writer.Write(bw.stream.buf[:size])
-	bw.stream = NewBitStream()
+	writer.Write(bw.stream.buf[:bw.stream.Length()])
 }
 
 func (bw *BitWriter) WriteObject(value gsf.Serializable) {
-	// if !bw.stream.Put(value == nil) {
-	// 	value.Serialize(bw)
-	// }
-
 	if value == nil {
 		bw.stream.Put(true)
 		return

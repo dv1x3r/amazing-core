@@ -5,7 +5,8 @@
   },
   "servers": {
     "api": "localhost:3000",
-    "game": "localhost:8182"
+    "game": "localhost:8182",
+    "gameWS": "localhost:3001"
   },
   "settings": {
     "assetDeliveryURL": "http://localhost:3000/cdn/get/",

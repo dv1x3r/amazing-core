@@ -66,6 +66,7 @@ When the download is finished, you can start the game.
 - The API server will be available at [http://localhost:3000](http://localhost:3000)
 - Use `admin / admin` to log in to the dashboard
 - The game server will listen on `localhost:8182`
+- The game server for the web client will listen on `localhost:3001`
 - You can customize server settings using the `config.json`.
 
 ## 🧱 Build

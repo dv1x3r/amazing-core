@@ -10,7 +10,7 @@ type RegisterPlayerRequest struct {
 	Token string
 
 	// Player password, hidden from the logs.
-	Password types.Password `json:"-"`
+	Password types.Password
 
 	ParentEmailAddress  string
 	BirthDate           gsf.UnixTime

@@ -1,8 +1,6 @@
 package gsf
 
-import (
-	"io"
-)
+import "bufio"
 
 type Serializable interface {
 	Serialize(writer ProtocolWriter)
@@ -12,19 +10,27 @@ type Deserializable interface {
 	Deserialize(reader ProtocolReader)
 }
 
+// ProtocolCodec turns the bytes of a connection into messages and back.
 type ProtocolCodec interface {
-	NewReader(data []byte) ProtocolReader
-	NewWriter(platform Platform) ProtocolWriter
-	ReadLength(stream io.ByteReader) (int, error)
-	WriteLength(stream io.ByteWriter, len int) error
+	// ReadMessage reads the bytes of the next message.
+	ReadMessage(stream *bufio.Reader) ([]byte, error)
+	// Decode returns the header of the message and the reader of its body.
+	Decode(data []byte) (*Header, BodyReader, error)
+	// Encode returns the bytes of the message.
+	Encode(platform Platform, header *Header, body Serializable) ([]byte, error)
+}
+
+// BodyReader reads the body of a message.
+type BodyReader interface {
+	// ReadObject reads value and returns false when the object is null.
+	ReadObject(value Deserializable) bool
 }
 
 type ProtocolReader interface {
+	BodyReader
 	// ReadListLength reads the length of a slice or a map, a negative one is null.
 	// It panics when the lists of the message have too many elements in total.
 	ReadListLength() int
-	// ReadObject reads value and returns false when the object is null.
-	ReadObject(value Deserializable) bool
 	GetByte() byte
 	ReadBool() bool
 	ReadInt16() int16
@@ -40,7 +46,6 @@ type ProtocolReader interface {
 
 type ProtocolWriter interface {
 	Platform() Platform
-	CommitTo(stream io.Writer)
 	WriteObject(value Serializable)
 	PutByte(value byte)
 	WriteBool(value bool)

@@ -117,10 +117,14 @@ func (l *gsfLogger) OnUnhandled(conn *gsf.Conn, header *gsf.Header, data []byte)
 		slog.String("msg_type_text", header.MessageTypeText()),
 		slog.Int("request_id", int(header.RequestID)),
 		slog.Int("flags", int(header.Flags)),
-		slog.String("hex", fmt.Sprintf("%x", data)),
 	}
 
 	attrs = l.appendSession(attrs, conn)
+
+	// The data can be up to 1 MB.
+	if l.debugEnabled() {
+		attrs = append(attrs, slog.String("hex", fmt.Sprintf("%x", data)))
+	}
 
 	l.logger.Info("gsf unhandled", attrs...)
 }

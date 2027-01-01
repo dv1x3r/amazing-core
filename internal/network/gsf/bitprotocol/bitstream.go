@@ -1,7 +1,5 @@
 package bitprotocol
 
-import "math"
-
 var (
 	maskBml    = [8]byte{0, 128, 192, 224, 240, 248, 252, 254}
 	maskBmr    = [8]byte{255, 127, 63, 31, 15, 7, 3, 1}
@@ -34,7 +32,7 @@ func NewBitStream() *BitStream {
 IndexByte returns the byte index corresponding to the given bit index.
 
 The bit index is divided by 8 to determine the byte index:
-  - Bit indices 1-7 return 0 (first byte)
+  - Bit indices 0-7 return 0 (first byte)
   - Bit indices 8-15 return 1 (second byte)
   - Bit indices 16-23 return 2 (third byte)
   - And so on...
@@ -66,11 +64,11 @@ Resize resizes the bitstream buffer to ensure it can accommodate at least the re
 
 The new buffer size is determined by taking the larger value between:
   - Doubling the current buffer size, or
-  - The requested number of bits (min) in bytes plus an additional 8192 bytes for overhead.
+  - The requested number of bits in bytes plus an additional 8192 bytes for overhead.
 */
-func (bs *BitStream) Resize(min int) {
-	minBytes := bs.IndexByte(min+8-1) + 8192
-	newSize := int(math.Max(float64(len(bs.buf)*2), float64(minBytes)))
+func (bs *BitStream) Resize(bits int) {
+	minBytes := bs.IndexByte(bits+8-1) + 8192
+	newSize := max(len(bs.buf)*2, minBytes)
 	newBuf := make([]byte, newSize)
 	copy(newBuf, bs.buf)
 	bs.buf = newBuf

@@ -2,7 +2,6 @@ package gsf
 
 import (
 	"bufio"
-	"bytes"
 	"errors"
 	"net"
 	"sync/atomic"
@@ -53,6 +52,11 @@ func (c *Conn) RemoteIP() string {
 	return c.remoteIP
 }
 
+// Network is the kind of the connection: "tcp", or "websocket" for the web client.
+func (c *Conn) Network() string {
+	return c.netConn.RemoteAddr().Network()
+}
+
 // Platform returns PlatformUnknown until the connection gets its session.
 func (c *Conn) Platform() Platform {
 	return Platform(c.platform.Load())
@@ -62,9 +66,9 @@ func (c *Conn) SetPlatform(platform Platform) {
 	c.platform.Store(uint32(platform))
 }
 
-// Send waits until the message is written and returns the error.
+// send waits until the message is written and returns the error.
 // Only the read loop of the connection calls it, another goroutine would wait for a slow client.
-func (c *Conn) Send(header *Header, body Serializable) error {
+func (c *Conn) send(header *Header, body Serializable) error {
 	sent := make(chan error)
 	c.queue <- func() { sent <- c.write(header, body) }
 	return <-sent
@@ -118,28 +122,16 @@ func (c *Conn) writeQueue() {
 }
 
 func (c *Conn) write(header *Header, body Serializable) error {
-	writer := c.codec.NewWriter(c.Platform())
-	if err := wrap.Panic(func() error {
-		writer.WriteBool(false)
-		writer.WriteObject(header)
-		writer.WriteObject(body)
-		return nil
+	var packet []byte
+	if err := wrap.Panic(func() (err error) {
+		packet, err = c.codec.Encode(c.Platform(), header, body)
+		return err
 	}); err != nil {
 		return err
 	}
 
-	message := &bytes.Buffer{}
-	writer.CommitTo(message)
-	message.WriteByte(0)
-
-	packet := &bytes.Buffer{}
-	if err := c.codec.WriteLength(packet, message.Len()); err != nil {
-		return err
-	}
-	packet.Write(message.Bytes())
-
 	c.netConn.SetWriteDeadline(time.Now().Add(writeTimeout))
-	if _, err := c.netConn.Write(packet.Bytes()); err != nil {
+	if _, err := c.netConn.Write(packet); err != nil {
 		// The client can have a part of the message, close the connection to end the read loop.
 		c.netConn.Close()
 		return err

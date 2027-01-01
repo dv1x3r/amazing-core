@@ -1,8 +1,6 @@
 package api
 
 import (
-	"context"
-	"errors"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -10,10 +8,11 @@ import (
 	"time"
 
 	"github.com/dv1x3r/amazing-core/data"
-	"github.com/dv1x3r/amazing-core/internal/api/middleware"
 	"github.com/dv1x3r/amazing-core/internal/api/routes"
 	"github.com/dv1x3r/amazing-core/internal/config"
 	"github.com/dv1x3r/amazing-core/internal/lib/db"
+	"github.com/dv1x3r/amazing-core/internal/lib/webserver"
+	"github.com/dv1x3r/amazing-core/internal/lib/webserver/middleware"
 	"github.com/dv1x3r/amazing-core/internal/lib/wrap"
 	"github.com/dv1x3r/amazing-core/web"
 
@@ -25,12 +24,7 @@ import (
 
 type HandlerFunc func(http.ResponseWriter, *http.Request) error
 
-type Server struct {
-	logger *slog.Logger
-	server *http.Server
-}
-
-func NewServer(logger *slog.Logger, handler *routes.Handler, store db.Store) *Server {
+func NewServer(logger *slog.Logger, handler *routes.Handler, store db.Store) *webserver.Server {
 	router := http.NewServeMux()
 
 	// The same limit per IP as the game LOGIN, against password guessing.
@@ -184,43 +178,7 @@ func NewServer(logger *slog.Logger, handler *routes.Handler, store db.Store) *Se
 	protected := middleware.Protected(handler.Authenticator())
 	router.Handle("/api/v1/", http.StripPrefix("/api/v1", protected(v1)))
 
-	stack := middleware.CreateStack(
-		middleware.Secure(),
-		middleware.IPExtractor(),
-		middleware.Logger(logger),
-		middleware.Recover(),
-		middleware.RateLimiter(200, 300, 3*time.Minute),
-	)
-
-	server := &http.Server{
-		Handler:           stack(router),
-		ReadHeaderTimeout: 15 * time.Second,
-		ReadTimeout:       30 * time.Second,
-		WriteTimeout:      30 * time.Second,
-		IdleTimeout:       120 * time.Second,
-	}
-
-	return &Server{
-		logger: logger,
-		server: server,
-	}
-}
-
-// ListenAndServe returns nil after Shutdown.
-func (s *Server) ListenAndServe(address string) error {
-	s.server.Addr = address
-	s.logger.Info("starting the api server on " + address)
-	if err := s.server.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
-		return err
-	}
-	return nil
-}
-
-func (s *Server) Shutdown(ctx context.Context) {
-	s.logger.Info("shutting down the api server")
-	if err := s.server.Shutdown(ctx); err != nil {
-		s.logger.Error(err.Error())
-	}
+	return webserver.New(logger, "api", router)
 }
 
 func serveFSFile(fsys fs.FS, name string) http.HandlerFunc {

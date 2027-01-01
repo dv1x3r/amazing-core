@@ -88,7 +88,7 @@ func TestBool(t *testing.T) {
 		}
 		for _, test := range tests {
 			buf := &bytes.Buffer{}
-			writer := bitprotocol.NewBitWriter()
+			writer := bitprotocol.NewBitWriter(gsf.PlatformUnknown)
 			writer.WriteBool(test.Input)
 			writer.CommitTo(buf)
 			result := fmt.Sprintf("%x", buf.Bytes())
@@ -154,7 +154,7 @@ func TestInt(t *testing.T) {
 		}
 		for _, test := range tests {
 			buf := &bytes.Buffer{}
-			writer := bitprotocol.NewBitWriter()
+			writer := bitprotocol.NewBitWriter(gsf.PlatformUnknown)
 			writer.WriteInt16(test.Input)
 			writer.CommitTo(buf)
 			result := fmt.Sprintf("%x", buf.Bytes())
@@ -222,7 +222,7 @@ func TestInt(t *testing.T) {
 		}
 		for _, test := range tests {
 			buf := &bytes.Buffer{}
-			writer := bitprotocol.NewBitWriter()
+			writer := bitprotocol.NewBitWriter(gsf.PlatformUnknown)
 			writer.WriteInt32(test.Input)
 			writer.CommitTo(buf)
 			result := fmt.Sprintf("%x", buf.Bytes())
@@ -294,7 +294,7 @@ func TestInt(t *testing.T) {
 		}
 		for _, test := range tests {
 			buf := &bytes.Buffer{}
-			writer := bitprotocol.NewBitWriter()
+			writer := bitprotocol.NewBitWriter(gsf.PlatformUnknown)
 			writer.WriteInt64(test.Input)
 			writer.CommitTo(buf)
 			result := fmt.Sprintf("%x", buf.Bytes())
@@ -346,7 +346,7 @@ func TestFloat(t *testing.T) {
 		}
 		for _, test := range tests {
 			buf := &bytes.Buffer{}
-			writer := bitprotocol.NewBitWriter()
+			writer := bitprotocol.NewBitWriter(gsf.PlatformUnknown)
 			writer.WriteFloat32(test.Input)
 			writer.CommitTo(buf)
 			result := fmt.Sprintf("%x", buf.Bytes())
@@ -396,7 +396,7 @@ func TestFloat(t *testing.T) {
 		}
 		for _, test := range tests {
 			buf := &bytes.Buffer{}
-			writer := bitprotocol.NewBitWriter()
+			writer := bitprotocol.NewBitWriter(gsf.PlatformUnknown)
 			writer.WriteFloat64(test.Input)
 			writer.CommitTo(buf)
 			result := fmt.Sprintf("%x", buf.Bytes())
@@ -444,7 +444,7 @@ func TestChar(t *testing.T) {
 		}
 		for _, test := range tests {
 			buf := &bytes.Buffer{}
-			writer := bitprotocol.NewBitWriter()
+			writer := bitprotocol.NewBitWriter(gsf.PlatformUnknown)
 			writer.WriteChar(test.Input)
 			writer.CommitTo(buf)
 			result := fmt.Sprintf("%x", buf.Bytes())
@@ -482,7 +482,7 @@ func TestString(t *testing.T) {
 		}
 		for _, test := range tests {
 			buf := &bytes.Buffer{}
-			writer := bitprotocol.NewBitWriter()
+			writer := bitprotocol.NewBitWriter(gsf.PlatformUnknown)
 			writer.WriteString(test.Input)
 			writer.CommitTo(buf)
 			result := fmt.Sprintf("%x", buf.Bytes())
@@ -520,7 +520,7 @@ func TestBytes(t *testing.T) {
 		}
 		for _, test := range tests {
 			buf := &bytes.Buffer{}
-			writer := bitprotocol.NewBitWriter()
+			writer := bitprotocol.NewBitWriter(gsf.PlatformUnknown)
 			writer.WriteBytes(test.Input)
 			writer.CommitTo(buf)
 			result := fmt.Sprintf("%x", buf.Bytes())
@@ -562,7 +562,7 @@ func TestUtcDate(t *testing.T) {
 		}
 		for _, test := range tests {
 			buf := &bytes.Buffer{}
-			writer := bitprotocol.NewBitWriter()
+			writer := bitprotocol.NewBitWriter(gsf.PlatformUnknown)
 			writer.WriteUtcDate(test.Input)
 			writer.CommitTo(buf)
 			result := fmt.Sprintf("%x", buf.Bytes())

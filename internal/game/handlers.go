@@ -26,6 +26,7 @@ import (
 )
 
 type Handler struct {
+	cfg      config.Config
 	svc      *services.Service
 	world    *worldsync.World
 	sessions *SessionManager
@@ -34,8 +35,9 @@ type Handler struct {
 	loginLimiter *ratelimit.Limiter
 }
 
-func NewHandler(svc *services.Service, sessions *SessionManager, world *worldsync.World) *Handler {
+func NewHandler(cfg config.Config, svc *services.Service, sessions *SessionManager, world *worldsync.World) *Handler {
 	return &Handler{
+		cfg:          cfg,
 		svc:          svc,
 		world:        world,
 		sessions:     sessions,
@@ -91,7 +93,7 @@ func (h *Handler) GetSiteFrame(w gsf.ResponseWriter, r *gsf.Request) error {
 		return err
 	}
 	res := &messages.GetSiteFrameResponse{}
-	res.AssetDeliveryURL = config.Get().Settings.AssetDeliveryURL
+	res.AssetDeliveryURL = h.cfg.Settings.AssetDeliveryURL
 	res.SiteFrame = siteFrame
 	return w.Write(res)
 }
@@ -134,7 +136,7 @@ func (h *Handler) Login(w gsf.ResponseWriter, r *gsf.Request) error {
 	res := &messages.LoginResponse{}
 	res.SessionOID = session.sessionOID
 	res.ConversationID = session.conversationID
-	res.AssetDeliveryURL = config.Get().Settings.AssetDeliveryURL
+	res.AssetDeliveryURL = h.cfg.Settings.AssetDeliveryURL
 	res.Player = player
 	res.PlayerInfoTO = playerInfo
 	res.PlayerStats = playerStats
@@ -172,8 +174,7 @@ func (h *Handler) Relogin(w gsf.ResponseWriter, r *gsf.Request) error {
 	if !h.sessions.Relogin(r.Conn(), req.SessionOID, req.ConversationID, req.LoginName) {
 		return gsf.NewError(errors.New("session expired"), appcode.SESSION)
 	}
-	res := &messages.ReloginResponse{}
-	return w.Write(res)
+	return w.Write(&messages.ReloginResponse{})
 }
 
 // Heartbeat keeps the USER connection alive and gives the client the server time and the player statistics.
@@ -594,8 +595,8 @@ func (h *Handler) InitLocation(w gsf.ResponseWriter, r *gsf.Request) error {
 
 	res := &messages.InitLocationResponse{}
 	res.SyncServerToken = session.syncToken
-	res.SyncServerIP = config.Get().Settings.SyncServerIP
-	res.SyncServerPort = int32(config.Get().Settings.SyncServerPort)
+	res.SyncServerIP = h.cfg.Settings.SyncServerIP
+	res.SyncServerPort = int32(h.cfg.Settings.SyncServerPort)
 
 	// The zone container has the Main_Scene asset and the spawn points of the task items,
 	// SpawnPoints.ParseZone reads them from ZoneManager.currentZone set by this response.
@@ -737,8 +738,7 @@ func (h *Handler) EnterBuilding(w gsf.ResponseWriter, r *gsf.Request) error {
 	if session, err := h.session(r); err == nil {
 		h.world.Enter(session.player, req.LocOID, req.Pos, req.Orientation)
 	}
-	res := &messages.EnterBuildingResponse{}
-	return w.Write(res)
+	return w.Write(&messages.EnterBuildingResponse{})
 }
 
 // GetAllBuildings gives the buildings of the zone, the client asks for their stages with GET_RULE_COUNT_LIST.
@@ -800,7 +800,7 @@ func (h *Handler) SendMessage(w gsf.ResponseWriter, r *gsf.Request) error {
 	}
 
 	message := req.Message
-	if config.Get().Settings.BroChat {
+	if h.cfg.Settings.BroChat {
 		message = "bro"
 	}
 

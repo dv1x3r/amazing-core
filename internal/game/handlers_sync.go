@@ -20,8 +20,7 @@ func (h *Handler) SyncLogin(w gsf.ResponseWriter, r *gsf.Request) error {
 		return errNoSession
 	}
 	h.world.Join(session.player, r.Conn())
-	res := &messages.SyncLoginResponse{}
-	return w.Write(res)
+	return w.Write(&messages.SyncLoginResponse{})
 }
 
 // MovePlayer relays the movement of the player to the players nearby.

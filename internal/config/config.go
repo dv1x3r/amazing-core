@@ -18,8 +18,9 @@ type Config struct {
 		Handler string `json:"handler"`
 	} `json:"logger"`
 	Servers struct {
-		API  string `json:"api"`
-		Game string `json:"game"`
+		API    string `json:"api"`
+		Game   string `json:"game"`
+		GameWS string `json:"gameWS"`
 	} `json:"servers"`
 	Settings struct {
 		AssetDeliveryURL string `json:"assetDeliveryURL"`

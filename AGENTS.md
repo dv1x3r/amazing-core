@@ -56,6 +56,8 @@ Entry points, primary server: `cmd/server/main.go`
 - Initialize the database and apply migrations
 - Start HTTP API (default port 3000)
 - Start TCP game server (default port 8182)
+- Start WebSocket game server for the web client (default port 3001)
+- A server without an address in `config.json` does not start
 - **Agents**: avoid alternative entry points unless required
 
 ### data/
@@ -81,6 +83,7 @@ HTTP API & admin dashboard backend:
 TCP game server and game-facing runtime logic:
 
 - Message handlers and routing live directly under `internal/game/`
+- `websocket.go` accepts the web client, it shares the handlers, the sessions and the world with TCP
 - Game/client service logic lives in `internal/game/services/`
 - `internal/game/services` is a single package with one `Service` type
 - Multiplayer lives in `internal/game/worldsync/`: who is where and what the other players see
@@ -93,13 +96,14 @@ TCP game server protocol handling:
 
 - Key subfolders and files:
   - `gsf/` — networking protocol implementation
-    - `server.go` — TCP server bootstrap
+    - `server.go` — message loop of a connection, `tcpserver` and `webserver` accept the connections
     - `router.go` — message routing
     - `protocol.go` — protocol interface and slice/map helpers
     - `types/` — DTO types and enums, used within messages
     - `messages/` — DTO message types that implement client-server interaction, may reference `types/`
     - `notify/` — DTO types of the messages without a response, e.g. movement and chat
-    - `bitprotocol/` — bit-level protocol encoding and decoding
+    - `bitprotocol/` — bit-level protocol encoding and decoding, the original client over TCP
+    - `jsonprotocol/` — the same messages in JSON, the web client over a WebSocket
 - Use `ReadSlice`/`WriteSlice`, `ReadMap`/`WriteMap`, `ReadObject`/`WriteObject` helpers
 - **Do not break wire compatibility**
 - **Do not modify existing message structures** unless verified in client code or explicitly instructed.
@@ -111,6 +115,8 @@ Centralized config from `config.json` (ports, DB paths, logger)
 ### internal/lib/
 
 - Utilities: `db/`, `logger/`, `wrap/` etc.
+- `tcpserver/` — accepts TCP connections, used by the game server
+- `webserver/` — HTTP server with the common middleware, used by the API and the WebSocket game server
 - Reusable across the codebase
 
 ### tools/
