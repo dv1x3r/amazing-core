@@ -55,7 +55,7 @@ Use this section if you want to download and run the prebuilt server - no setup 
 2. **Extract** the archive to a folder of your choice;
 3. **Run** the server binary;
 
-Once started, it will download the `blob.db` file (~2.8 GB).
+Once started, it will download the `blob.db` file (~2.3 GB).
 
 When the download is finished, you can start the game.
 

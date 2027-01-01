@@ -16,12 +16,15 @@ func (s *Service) ImportAssets(ctx context.Context) error {
 			af.metadata ->> '$.file.hash' as hash,
 			af.metadata ->> '$.file.size' as size,
 			ft.id as file_type_id,
-			replace(replace(replace(replace(
-				af.metadata ->> '$.bundle.assets[0].name',
-				'BuildPlayer-', ''),
-				'.sharedAssets', ''),
-				'CustomAssetBundle-', ''),
-				'CAB-', '') || '.unity3d' as res_name,
+			coalesce(
+				af.metadata ->> '$.bundle.main_asset' || '.unity3d',
+				replace(replace(
+					af.metadata ->> '$.bundle.assets[0].name',
+					'BuildPlayer-', ''),
+					'.sharedAssets', '') || iif(
+						af.metadata ->> '$.bundle.assets[0].name' like 'BuildPlayer-%',
+						'.unity3d', '')
+			) as res_name,
 			nullif(concat_ws(' ',
 				af.metadata ->> '$.bundle.assets[0].target_platform',
 				af.metadata ->> '$.bundle.info.version_engine')

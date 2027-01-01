@@ -25,7 +25,7 @@ func (s *Service) ExtractFiles(ctx context.Context, options ExtractOptions) (*Ex
 		return nil, wrap.IfErr(op, err)
 	}
 
-	rows, err := s.store.DB().QueryContext(ctx, "select cdnid, blob, json_pretty(metadata) from blob.asset_file;")
+	rows, err := s.store.DB().QueryContext(ctx, "select cdnid, blob, json(metadata) from blob.asset_file;")
 	if err != nil {
 		return nil, wrap.IfErr(op, err)
 	}

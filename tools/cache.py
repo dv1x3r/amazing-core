@@ -1,7 +1,6 @@
 import os
 import sys
 import json
-import base64
 import shutil
 import struct
 import hashlib
@@ -42,25 +41,28 @@ SIGNATURES = [
 ]
 
 UTF8_BOM = b"\xef\xbb\xbf"
-VISUAL_TYPES = {"MeshFilter", "MeshRenderer", "SkinnedMeshRenderer"}
 
 
 class UnitySceneParser:
     def __init__(self, env):
         self.env = env
-        self.object_dict = {obj.path_id: obj for obj in env.objects}
+        # Path ids repeat in the two files of a scene bundle, so the file name is a part of the key.
+        self.object_dict = {
+            (obj.assets_file.name.lower(), obj.path_id): obj for obj in env.objects
+        }
         self.transform_dict = {}
         self.children_dict = {}
         self.roots = []
         for obj in self.env.objects:
             if obj.type.name == "Transform":
                 tr = obj.parse_as_object()
-                self.transform_dict[obj.path_id] = tr
+                tid = (obj.assets_file.name, obj.path_id)
+                self.transform_dict[tid] = tr
                 if not tr.m_Father:
-                    self.roots.append(obj.path_id)
+                    self.roots.append(tid)
                 else:
-                    parent_id = tr.m_Father.path_id
-                    self.children_dict.setdefault(parent_id, []).append(obj.path_id)
+                    parent_id = (obj.assets_file.name, tr.m_Father.path_id)
+                    self.children_dict.setdefault(parent_id, []).append(tid)
 
     def parse(self):
         return [self._build_tree(root_id) for root_id in self.roots]
@@ -80,25 +82,24 @@ class UnitySceneParser:
             node["file"] = os.path.basename(path)
         if components := self._get_components(game_object):
             node["components"] = components
-            if self._is_nonzero_transform(tr):
-                node["transform"] = {
-                    "position": {
-                        "x": tr.m_LocalPosition.x,
-                        "y": tr.m_LocalPosition.y,
-                        "z": tr.m_LocalPosition.z,
-                    },
-                    "rotation": {
-                        "x": tr.m_LocalRotation.x,
-                        "y": tr.m_LocalRotation.y,
-                        "z": tr.m_LocalRotation.z,
-                        "w": tr.m_LocalRotation.w,
-                    },
-                    "scale": {
-                        "x": tr.m_LocalScale.x,
-                        "y": tr.m_LocalScale.y,
-                        "z": tr.m_LocalScale.z,
-                    },
-                }
+        node["transform"] = {
+            "position": {
+                "x": tr.m_LocalPosition.x,
+                "y": tr.m_LocalPosition.y,
+                "z": tr.m_LocalPosition.z,
+            },
+            "rotation": {
+                "x": tr.m_LocalRotation.x,
+                "y": tr.m_LocalRotation.y,
+                "z": tr.m_LocalRotation.z,
+                "w": tr.m_LocalRotation.w,
+            },
+            "scale": {
+                "x": tr.m_LocalScale.x,
+                "y": tr.m_LocalScale.y,
+                "z": tr.m_LocalScale.z,
+            },
+        }
         children = []
         for child_id in self.children_dict.get(tid, []):
             child = self._build_tree(child_id, visited)
@@ -108,52 +109,30 @@ class UnitySceneParser:
             node["children"] = children
         return node
 
-    def _is_nonzero_transform(self, tr):
-        return any(
-            [
-                tr.m_LocalPosition.x,
-                tr.m_LocalPosition.y,
-                tr.m_LocalPosition.z,
-                tr.m_LocalRotation.x,
-                tr.m_LocalRotation.y,
-                tr.m_LocalRotation.z,
-                tr.m_LocalRotation.w,
-                tr.m_LocalScale.x,
-                tr.m_LocalScale.y,
-                tr.m_LocalScale.z,
-            ]
-        )
-
-    def _has_visual_components(self, game_object):
-        for _, comp in game_object.m_Component:
-            comp_obj = self.object_dict.get(comp.m_PathID)
-            if comp_obj and comp_obj.type.name in VISUAL_TYPES:
-                return True
-        return False
-
     def _get_components(self, game_object):
         components = []
         for _, comp in game_object.m_Component:
-            comp_obj = self.object_dict.get(comp.m_PathID)
+            comp_obj = self._find_object(comp)
             if comp_obj.type.name == "GameObject" or comp_obj.type.name == "Transform":
                 continue
             component = {"type": comp_obj.type.name}
             if comp_obj.type.name == "AudioSource":
                 data = comp_obj.parse_as_object()
-                component["clip"] = self._parse_audio_source(data)
+                component["clip"] = self._resolve_ref(data.m_audioClip)
             elif comp_obj.type.name == "MonoBehaviour":
-                data = comp_obj.parse_as_object()
+                # Player files have no type tree for the script fields, only the base part is read.
+                data = comp_obj.parse_as_object(check_read=False)
                 component["script"] = self._parse_mono_behaviour(data)
             elif comp_obj.type.name == "MeshFilter":
                 data = comp_obj.parse_as_object()
-                component["mesh"] = self._parse_mesh(data)
+                component["mesh"] = self._resolve_ref(data.m_Mesh)
             elif comp_obj.type.name == "MeshRenderer":
                 data = comp_obj.parse_as_object()
                 if materials := self._parse_materials(data):
                     component["materials"] = materials
             elif comp_obj.type.name == "SkinnedMeshRenderer":
                 data = comp_obj.parse_as_object()
-                component["mesh"] = self._parse_mesh(data)
+                component["mesh"] = self._resolve_ref(data.m_Mesh)
                 if materials := self._parse_materials(data):
                     component["materials"] = materials
             elif comp_obj.type.name == "Animation":
@@ -163,57 +142,46 @@ class UnitySceneParser:
             components.append(component)
         return components
 
-    def _resolve_ref(self, path_id, assets_file):
-        ref = {"id": path_id}
-        if obj := self.object_dict.get(path_id):
+    def _find_object(self, ptr):
+        name = ptr.assetsfile.name
+        if ptr.m_FileID:
+            name = ptr.assetsfile.externals[ptr.m_FileID - 1].name
+        return self.object_dict.get((name.lower(), ptr.m_PathID))
+
+    def _resolve_ref(self, ptr):
+        ref = {"id": ptr.m_PathID}
+        if obj := self._find_object(ptr):
             ref["name"] = obj.peek_name()
-        if path := assets_file.container.path_dict.get(path_id):
-            ref["file"] = os.path.basename(path)
+            if path := obj.assets_file.container.path_dict.get(ptr.m_PathID):
+                ref["file"] = os.path.basename(path)
         return ref
 
-    def _parse_audio_source(self, data):
-        return self._resolve_ref(data.m_audioClip.m_PathID, data.assets_file)
-
     def _parse_mono_behaviour(self, data):
-        script = self._resolve_ref(data.m_Script.m_PathID, data.assets_file)
+        script = self._resolve_ref(data.m_Script)
         if hasattr(data, "triggerEvent"):
             script["trigger_event"] = data.triggerEvent
         return script
-
-    def _parse_mesh(self, data):
-        return self._resolve_ref(data.m_Mesh.m_PathID, data.assets_file)
 
     def _parse_material_textures(self, data):
         textures = []
         for tex_prop, tex_env in data.m_SavedProperties.m_TexEnvs:
             if tex_prop.name == "_MainTex":
-                textures.append(
-                    self._resolve_ref(tex_env.m_Texture.m_PathID, data.assets_file)
-                )
+                textures.append(self._resolve_ref(tex_env.m_Texture))
         return textures
 
     def _parse_materials(self, data):
         materials = []
         for mat in data.m_Materials:
-            mat_id = mat.m_PathID
-            material = {"id": mat_id}
-            if mat_obj := self.object_dict.get(mat_id):
-                if mat_obj.type.name != "Material":
-                    continue
+            material = self._resolve_ref(mat)
+            if mat_obj := self._find_object(mat):
                 mat_data = mat_obj.parse_as_object()
-                material["name"] = mat_data.m_Name
                 if hasattr(mat_data, "m_SavedProperties"):
                     material["textures"] = self._parse_material_textures(mat_data)
-            if mat_path := data.assets_file.container.path_dict.get(mat_id):
-                material["file"] = os.path.basename(mat_path)
             materials.append(material)
         return materials
 
     def _parse_animations(self, data):
-        return [
-            self._resolve_ref(anim.m_PathID, data.assets_file)
-            for anim in data.m_Animations
-        ]
+        return [self._resolve_ref(anim) for anim in data.m_Animations]
 
 
 def get_bundle_info(env):
@@ -229,11 +197,9 @@ def get_bundle_info(env):
         if value is not None:
             info[attr] = str(value)
 
-    # Fallback: derive version_engine from version
-    if "version_engine" not in info:
-        version = info.get("version")
-        if version and version.startswith("UnityVersion "):
-            info["version_engine"] = version.split(" ", 1)[1]
+    # A file without the bundle around it, its "version" drops the patch number (3.5f6).
+    if "version_engine" not in info and env.assets:
+        info = {"version_engine": env.assets[0].unity_version}
 
     return info
 
@@ -252,9 +218,20 @@ def get_bundle_assets(env):
         {
             "name": asset.name,
             "target_platform": asset.target_platform.name,
+            "hash": hashlib.sha1(asset.reader.bytes).hexdigest(),
         }
         for asset in env.assets
     ]
+
+
+def get_bundle_main_asset(env):
+    # Scenes and the files of the client have no main asset.
+    for obj in env.objects:
+        if obj.type.name == "AssetBundle":
+            main_asset = obj.parse_as_object().m_MainAsset.asset
+            if main_obj := obj.assets_file.objects.get(main_asset.m_PathID):
+                return main_obj.peek_name()
+    return None
 
 
 def get_bundle_containers(env):
@@ -306,7 +283,7 @@ def unpack_assets(env, file_path, mp3_convert, zip_assets):
             try:
                 data.image.save(out)
                 unpacked_assets += 1
-            except IsADirectoryError:
+            except (IsADirectoryError, ValueError):
                 print("    no image data:", data.m_Name, file=sys.stderr)
 
     if zip_assets and unpacked_assets > 0:
@@ -320,7 +297,6 @@ def get_file_info(file_path):
     file_name = os.path.basename(file_path)
     info = {
         "name": file_name,
-        "oid": cdnid_to_oid(file_name),
         "type": detect_file_type(file_path),
         "hash": calculate_file_hash(file_path),
         "size": os.path.getsize(file_path),
@@ -423,16 +399,6 @@ def calculate_file_hash(file_path):
         return hashlib.sha1(f.read()).hexdigest()
 
 
-def cdnid_to_oid(cdnid):
-    try:
-        padded = cdnid + "=" * (-len(cdnid) % 4)
-        decoded = base64.b64decode(padded)
-        return decoded.decode("ascii")
-    except:
-        print("    unable to get oid from cdnid:", cdnid, file=sys.stderr)
-        return 0
-
-
 def process_file(file_path, unpack=None, mp3_convert=None, zip_assets=None):
     file_info = get_file_info(file_path)
     metadata = {"file": file_info}
@@ -450,6 +416,7 @@ def process_file(file_path, unpack=None, mp3_convert=None, zip_assets=None):
             bundle = {}
             bundle["info"] = get_bundle_info(env)
             bundle["assets"] = get_bundle_assets(env)
+            bundle["main_asset"] = get_bundle_main_asset(env)
             bundle["counts"] = get_bundle_counts(env)
             bundle["containers"] = get_bundle_containers(env)
             scene = UnitySceneParser(env)
@@ -466,7 +433,7 @@ def write_metadata(metadata, json_path):
     if json_dir := os.path.dirname(json_path):
         os.makedirs(json_dir, exist_ok=True)
     with open(json_path, "w") as f:
-        json.dump(metadata, f, indent=2)
+        json.dump(metadata, f, separators=(",", ":"))
 
 
 def should_skip_path(path):

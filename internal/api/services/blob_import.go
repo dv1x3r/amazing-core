@@ -53,6 +53,28 @@ func (s *Service) ImportFromFolder(ctx context.Context, options ImportOptions) (
 		return nil, wrap.IfErr(op, err)
 	}
 
+	// The game keeps unpacked copies of the bundles in its own cache,
+	// they have the same content, so only the bundles are imported.
+	bundledHashes, err := w2db.SelectContext(ctx, s.store.DB(), w2db.SelectOptions[string]{
+		Query: `
+			select packed.value ->> '$.hash'
+			from blob.asset_file as af
+			join json_each(af.metadata, '$.bundle.assets') as packed
+			where af.metadata ->> '$.file.type' like 'AssetBundle/%'
+				and packed.value ->> '$.hash' is not null;
+		`,
+		Scan: func(rows *sql.Rows, hash *string) error {
+			return rows.Scan(hash)
+		},
+	})
+	if err != nil {
+		return nil, wrap.IfErr(op, err)
+	}
+	isBundled := make(map[string]bool, len(bundledHashes))
+	for _, hash := range bundledHashes {
+		isBundled[hash] = true
+	}
+
 	result := &ImportResult{}
 	metadataManifest := map[string]MetadataManifestEntry{}
 
@@ -77,7 +99,7 @@ func (s *Service) ImportFromFolder(ctx context.Context, options ImportOptions) (
 
 		isGeneratedOID := false
 		cdnid := cdnidFromFileName(fileName)
-		if len(cdnid) != 18 {
+		if _, err := types.OIDFromCDNID(cdnid); err != nil {
 			cdnid = types.OIDFromInt64(nextGeneratedOID).CDNID()
 			isGeneratedOID = true
 		}
@@ -89,6 +111,12 @@ func (s *Service) ImportFromFolder(ctx context.Context, options ImportOptions) (
 
 		hashBytes := sha1.Sum(data)
 		hashString := hex.EncodeToString(hashBytes[:])
+
+		if isBundled[hashString] {
+			result.SkippedFiles++
+			s.logger.Debug(op, "path", path, "status", "skipped, unpacked copy of a bundle")
+			return nil
+		}
 
 		// No transaction around the import, it would block the writes of the game.
 		inserted, err := s.insertIntoDB(ctx, cdnid, data, hashString)
