@@ -29,6 +29,7 @@ type Asset struct {
 	Size          int              `json:"size"`
 	SizeStr       string           `json:"size_str"`
 	BundleVersion w2.Field[string] `json:"bundle_version"`
+	URL           string           `json:"url"`
 	Icon          string           `json:"icon"`
 	Containers    []w2.Dropdown    `json:"containers"`
 }
@@ -124,8 +125,9 @@ func (s *Service) GetAssetGrid(ctx context.Context, req w2.GetGridRequest) (w2.G
 			}
 			record.OIDStr = types.OIDFromString(record.OID).String()
 			record.SizeStr = humanize.Bytes(uint64(record.Size))
+			record.URL, _ = url.JoinPath(s.deliveryURL, record.CDNID)
 			if record.FileType.Text.V == "image/png" {
-				record.Icon, _ = url.JoinPath(s.deliveryURL, record.CDNID)
+				record.Icon = record.URL
 			}
 			return nil
 		},

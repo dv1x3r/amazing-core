@@ -195,12 +195,11 @@ async function expandAsset(event) {
   const row = event.owner.get(event.detail.recid)
   const box = query('#' + event.detail.box_id)
   const fileType = row.file_type?.text ?? ''
-  const cdnid = encodeURIComponent(row.cdnid)
 
   if (fileType.startsWith('image/')) {
     box.html(`
       <div style="padding: 5px; height: 150px;">
-        <img style="height: 100%;" src="/cdn/get/${cdnid}"/>
+        <img style="height: 100%;" src="${row.url}"/>
       </div>
     `)
     return
@@ -209,7 +208,7 @@ async function expandAsset(event) {
   if (fileType.startsWith('audio/')) {
     box.html(`
       <div style="padding: 5px;">
-        <audio controls src="/cdn/get/${cdnid}"></audio>
+        <audio controls src="${row.url}"></audio>
       </div>
     `)
     return
@@ -222,8 +221,9 @@ async function expandAsset(event) {
   `)
 
   const isText = fileType.startsWith('TreeNode/') || fileType == 'json'
-  const res = await fetch(isText ? `/cdn/get/${cdnid}` : `/api/v1/blob/${cdnid}/metadata`)
-  const text = res.ok ? await res.text() : ''
+  const url = isText ? row.url : `/api/v1/blob/${encodeURIComponent(row.cdnid)}/metadata`
+  const res = await fetch(url).catch(() => null) // a CDN without CORS headers
+  const text = res?.ok ? await res.text() : ''
   if (!text) {
     box.html('<div style="padding: 5px;">preview not available</div>')
     return
