@@ -31,6 +31,8 @@ func (h *Handler) GetDashboard(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (h *Handler) PostLogin(w http.ResponseWriter, r *http.Request) error {
+	// Everyone can send a login, without the limit a huge one fills the memory.
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 	form, err := w2.ParseSaveFormRequest[AdminLoginForm](r.Body)
 	if err != nil {
 		return wrap.WithHTTPStatus(err, http.StatusBadRequest)

@@ -44,7 +44,7 @@ func Logger(logger *slog.Logger) Middleware {
 			logFn := logger.Info
 			if lw.statusCode >= 500 {
 				logFn = logger.Error
-			} else if lw.statusCode >= 300 {
+			} else if lw.statusCode >= 400 {
 				logFn = logger.Warn
 			}
 

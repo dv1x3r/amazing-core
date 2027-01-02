@@ -23,20 +23,21 @@ type File struct {
 	Metadata w2.Field[string] `json:"metadata"`
 }
 
-func (s *Service) GetBlobData(ctx context.Context, cdnid string) ([]byte, error) {
+func (s *Service) GetBlobData(ctx context.Context, cdnid string) ([]byte, string, error) {
 	const op = "api.Service.GetBlobData"
 
 	var data []byte
+	var hash string
 
-	const query = "select blob from blob.asset_file where cdnid = ?;"
+	const query = "select blob, hash from blob.asset_file where cdnid = ?;"
 	row := s.store.DB().QueryRowContext(ctx, query, cdnid)
-	if err := row.Scan(&data); err == sql.ErrNoRows {
-		return nil, ErrBlobFileNotFound
+	if err := row.Scan(&data, &hash); err == sql.ErrNoRows {
+		return nil, "", ErrBlobFileNotFound
 	} else if err != nil {
-		return nil, wrap.IfErr(op, err)
+		return nil, "", wrap.IfErr(op, err)
 	}
 
-	return data, nil
+	return data, hash, nil
 }
 
 func (s *Service) GetBlobMetadata(ctx context.Context, cdnid string) (string, error) {

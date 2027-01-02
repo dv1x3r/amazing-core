@@ -18,7 +18,7 @@ const cdnWriteTimeout = 30 * time.Minute
 func (h *Handler) GetBlob(w http.ResponseWriter, r *http.Request) error {
 	// The web client is on another address, without this the browser does not give it the files.
 	w.Header().Set("Access-Control-Allow-Origin", "*")
-	data, err := h.svc.GetBlobData(r.Context(), r.PathValue("cdnid"))
+	data, hash, err := h.svc.GetBlobData(r.Context(), r.PathValue("cdnid"))
 	if errors.Is(err, services.ErrBlobFileNotFound) {
 		return wrap.WithHTTPStatus(err, http.StatusNotFound)
 	} else if err != nil {
@@ -30,7 +30,10 @@ func (h *Handler) GetBlob(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/octet-stream")
-	// ServeContent sends Content-Length and supports Range requests.
+	// The browser keeps the file, and asks every time whether it is still the same.
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("ETag", `"`+hash+`"`)
+	// ServeContent sends Content-Length, supports Range requests, and answers 304 when the ETag is the same.
 	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(data))
 	return nil
 }
