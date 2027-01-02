@@ -88,8 +88,8 @@ func (h *Handler) PostBlobImport(w http.ResponseWriter, r *http.Request) error {
 	}
 	res := w2.NewSuccessResponse()
 	res.Message = fmt.Sprintf(
-		"Import completed: %d imported, %d skipped, %d metadata generated",
-		result.ImportedFiles, result.SkippedFiles, result.GeneratedMetadata,
+		"Import completed: %d imported, %d skipped, %d metadata generated, %d unpacked copies removed",
+		result.ImportedFiles, result.SkippedFiles, result.GeneratedMetadata, result.RemovedCopies,
 	)
 	return res.Write(w, http.StatusOK)
 }

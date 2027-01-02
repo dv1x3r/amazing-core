@@ -20,6 +20,7 @@ type ImportResult struct {
 	ImportedFiles     int `json:"imported_files"`
 	SkippedFiles      int `json:"skipped_files"`
 	GeneratedMetadata int `json:"generated_metadata"`
+	RemovedCopies     int `json:"removed_copies"`
 }
 
 type ImportOptions struct {
@@ -153,12 +154,32 @@ func (s *Service) ImportFromFolder(ctx context.Context, options ImportOptions) (
 			return nil, wrap.IfErr(op, err)
 		}
 		result.GeneratedMetadata = len(metadataManifest)
+
+		// The copies of the new bundles are known only now, from the metadata of the bundles.
+		res, err := s.store.DB().ExecContext(ctx, `
+			delete from blob.asset_file
+			where hash in (
+				select packed.value ->> '$.hash'
+				from blob.asset_file as af
+				join json_each(af.metadata, '$.bundle.assets') as packed
+				where af.metadata ->> '$.file.type' like 'AssetBundle/%'
+			);
+		`)
+		if err != nil {
+			return nil, wrap.IfErr(op, err)
+		}
+		removedCopies, err := res.RowsAffected()
+		if err != nil {
+			return nil, wrap.IfErr(op, err)
+		}
+		result.RemovedCopies = int(removedCopies)
 	}
 
 	s.logger.Info("cache files import: finished",
 		"imported_files", result.ImportedFiles,
 		"skipped_files", result.SkippedFiles,
 		"generated_metadata", result.GeneratedMetadata,
+		"removed_copies", result.RemovedCopies,
 	)
 
 	return result, nil
