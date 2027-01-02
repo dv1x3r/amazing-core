@@ -22,7 +22,6 @@ func New(logger *slog.Logger, name string, handler http.Handler) *Server {
 		middleware.IPExtractor(),
 		middleware.Logger(logger),
 		middleware.Recover(),
-		middleware.RateLimiter(200, 300, 3*time.Minute),
 	)
 	return &Server{
 		name:   name,
